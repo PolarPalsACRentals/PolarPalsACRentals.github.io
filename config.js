@@ -1,9 +1,9 @@
 window.POLAR_PALS_CONFIG = {
-  supabaseUrl: "https://YOUR_PROJECT_REF.supabase.co",
-  supabaseAnonKey: "YOUR_SUPABASE_ANON_KEY",
-  calendlyUrl: "https://calendly.com/YOUR_CALENDLY_USER/ac-installation",
-  unitPriceLabel: "$129/mo per unit",
-  unitPriceCents: 12900,
-  contactLine: "Call or text 757-555-COOL",
+  supabaseUrl: "https://xfnliyzolacyplkvzbfg.supabase.co",
+  supabaseAnonKey: "sb_publishable_BJ97tnqJcsznW6rv5Hp4nw_WqQ-1ivn",
+  calendlyUrl: "https://calendly.com/polarpalsacrentals-proton",
+  unitPriceLabel: "$14.99/mo per unit",
+  unitPriceCents: 1499,
+  contactLine: "Call or text 910-523-9380",
   maxUnits: 8
 };
