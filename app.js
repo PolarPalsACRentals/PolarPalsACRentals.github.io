@@ -1,4 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const defaultConfig = {
   supabaseUrl: "",
@@ -115,6 +115,10 @@ function requireSupabase() {
     return false;
   }
   return true;
+}
+
+function currentAuthRedirectUrl() {
+  return `${window.location.origin}${window.location.pathname}`;
 }
 
 function renderAuthState() {
@@ -347,7 +351,13 @@ async function signUp(event) {
   setBusy(true);
 
   try {
-    const { data, error } = await supabase.auth.signUp({ email, password });
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        emailRedirectTo: currentAuthRedirectUrl()
+      }
+    });
     if (error) throw error;
 
     if (data.session) {
