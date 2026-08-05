@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Polar Pals A/C Rentals offers window air conditioner rentals with delivery, installation, scheduling, and month-to-month subscription billing."
+    />
+    <title>Polar Pals A/C Rentals</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=Nunito:wght@600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="https://assets.calendly.com/assets/external/widget.css" />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="https://assets.calendly.com/assets/external/widget.js" async></script>
+    <script src="config.js"></script>
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand-link" href="#top" aria-label="Polar Pals home">
+        <img src="assets/polar-pals-brand.png" alt="" />
+        <span>Polar Pals</span>
+      </a>
+      <nav class="top-nav" aria-label="Primary navigation">
+        <a href="#plans">Plans</a>
+        <a href="#apply">Apply</a>
+        <a href="#dashboard">Dashboard</a>
+        <a href="#schedule">Schedule</a>
+      </nav>
+      <a class="button button-small" href="#apply">Rent now</a>
+    </header>
+
+    <main id="top">
+      <section class="hero-section" aria-labelledby="hero-title">
+        <div class="hero-art">
+          <img
+            src="assets/polar-pals-brand.png"
+            alt="Polar Pals A/C Rentals brand artwork with Penguin Pete, Polar Paul, and an air conditioner"
+          />
+        </div>
+        <div class="hero-copy">
+          <p class="eyebrow">Window A/C rentals</p>
+          <h1 id="hero-title">Polar Pals A/C Rentals</h1>
+          <p>
+            Clean, reliable air conditioners delivered, installed, and billed monthly so customers
+            can stay cool one room at a time.
+          </p>
+          <div class="hero-actions">
+            <a class="button" href="#apply">Start a rental</a>
+            <a class="button button-secondary" href="#dashboard">Manage plan</a>
+          </div>
+          <div class="feature-strip" aria-label="Service highlights">
+            <span>Quality units</span>
+            <span>Flexible terms</span>
+            <span>Fast delivery</span>
+            <span>Cancel anytime</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="trust-band" aria-label="Polar Pals service promise">
+        <div>
+          <strong>Local service</strong>
+          <span>Delivery and installation appointments through Calendly.</span>
+        </div>
+        <div>
+          <strong>Secure files</strong>
+          <span>Identification uploads are kept private.</span>
+        </div>
+        <div>
+          <strong>Recurring billing</strong>
+          <span>Monthly subscription billing with secure checkout.</span>
+        </div>
+      </section>
+
+      <section class="plans-section" id="plans" aria-labelledby="plans-title">
+        <div class="section-heading">
+          <p class="eyebrow">Plans</p>
+          <h2 id="plans-title">Monthly A/C rentals</h2>
+        </div>
+        <div class="plan-grid">
+          <article class="plan-card">
+            <div>
+              <p class="plan-kicker">Starter</p>
+              <h3>1 room</h3>
+              <p class="price" data-config="unitPriceLabel">$129/mo per unit</p>
+            </div>
+            <ul>
+              <li>One clean window A/C unit</li>
+              <li>Delivery and installation scheduling</li>
+              <li>Customer dashboard and billing portal</li>
+            </ul>
+          </article>
+          <article class="plan-card plan-card-highlight">
+            <div>
+              <p class="plan-kicker">Most flexible</p>
+              <h3>2+ rooms</h3>
+              <p class="price">Add or remove units anytime</p>
+            </div>
+            <ul>
+              <li>Adjust A/C quantity from the dashboard</li>
+              <li>Monthly billing updates automatically</li>
+              <li>Schedule service for extra installs</li>
+            </ul>
+          </article>
+          <article class="plan-card">
+            <div>
+              <p class="plan-kicker">Seasonal</p>
+              <h3>Cancel anytime</h3>
+              <p class="price">No one-time checkout</p>
+            </div>
+            <ul>
+              <li>Monthly billing cycle</li>
+              <li>Stripe customer portal access</li>
+              <li>Plan status in your dashboard</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <section class="app-section" id="apply" aria-labelledby="apply-title">
+        <div class="section-heading">
+          <p class="eyebrow">Apply</p>
+          <h2 id="apply-title">Customer rental account</h2>
+        </div>
+
+        <div id="setupBanner" class="setup-banner" hidden>
+          Add your public Supabase URL, Supabase anon key, and Calendly URL in
+          <code>config.js</code> to activate the live website.
+        </div>
+
+        <div class="app-grid">
+          <aside class="summary-card" aria-labelledby="summary-title">
+            <h3 id="summary-title">Rental summary</h3>
+            <dl>
+              <div>
+                <dt>Monthly rate</dt>
+                <dd data-config="unitPriceLabel">$129/mo per unit</dd>
+              </div>
+              <div>
+                <dt>Units selected</dt>
+                <dd id="summaryUnits">1</dd>
+              </div>
+              <div>
+                <dt>Estimated monthly total</dt>
+                <dd id="summaryTotal">$129/mo</dd>
+              </div>
+            </dl>
+            <p>
+              The final recurring amount is confirmed during secure checkout.
+            </p>
+          </aside>
+
+          <section class="work-panel" aria-labelledby="account-title">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Account</p>
+                <h3 id="account-title">Sign up or sign in</h3>
+              </div>
+              <span id="authStatus" class="status-pill">Signed out</span>
+            </div>
+
+            <div class="auth-grid">
+              <form id="signUpForm" class="auth-form">
+                <h4>New customer</h4>
+                <label>
+                  Email
+                  <input id="signupEmail" name="email" type="email" autocomplete="email" required />
+                </label>
+                <label>
+                  Password
+                  <input
+                    id="signupPassword"
+                    name="password"
+                    type="password"
+                    autocomplete="new-password"
+                    minlength="8"
+                    required
+                  />
+                </label>
+                <button class="button" type="submit">Create account</button>
+              </form>
+
+              <form id="signInForm" class="auth-form">
+                <h4>Returning customer</h4>
+                <label>
+                  Email
+                  <input id="signinEmail" name="email" type="email" autocomplete="email" required />
+                </label>
+                <label>
+                  Password
+                  <input
+                    id="signinPassword"
+                    name="password"
+                    type="password"
+                    autocomplete="current-password"
+                    required
+                  />
+                </label>
+                <button class="button button-secondary" type="submit">Sign in</button>
+              </form>
+            </div>
+          </section>
+
+          <section id="profilePanel" class="work-panel locked" aria-labelledby="profile-title">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Details</p>
+                <h3 id="profile-title">Rental profile</h3>
+              </div>
+              <button id="signOutButton" class="ghost-button" type="button" hidden>Sign out</button>
+            </div>
+
+            <form id="profileForm" class="profile-form">
+              <fieldset>
+                <legend>Customer information</legend>
+                <div class="field-grid">
+                  <label>
+                    Full name
+                    <input id="fullName" name="fullName" autocomplete="name" required />
+                  </label>
+                  <label>
+                    Date of birth
+                    <input id="dateOfBirth" name="dateOfBirth" type="date" required />
+                  </label>
+                  <label>
+                    Phone
+                    <input id="phone" name="phone" type="tel" autocomplete="tel" required />
+                  </label>
+                  <label>
+                    A/C units
+                    <input id="unitQuantity" name="unitQuantity" type="number" min="1" max="8" value="1" required />
+                  </label>
+                </div>
+              </fieldset>
+
+              <fieldset>
+                <legend>Service address</legend>
+                <div class="field-grid">
+                  <label class="span-two">
+                    Street address
+                    <input id="addressLine1" name="addressLine1" autocomplete="address-line1" required />
+                  </label>
+                  <label class="span-two">
+                    Apartment, suite, floor
+                    <input id="addressLine2" name="addressLine2" autocomplete="address-line2" />
+                  </label>
+                  <label>
+                    City
+                    <input id="city" name="city" autocomplete="address-level2" required />
+                  </label>
+                  <label>
+                    State
+                    <input id="region" name="region" autocomplete="address-level1" maxlength="2" required />
+                  </label>
+                  <label>
+                    ZIP code
+                    <input id="postalCode" name="postalCode" autocomplete="postal-code" required />
+                  </label>
+                </div>
+              </fieldset>
+
+              <fieldset>
+                <legend>Identification</legend>
+                <div class="upload-row">
+                  <label class="file-label">
+                    Driver's license or ID
+                    <input id="identityDocument" name="identityDocument" type="file" accept="image/png,image/jpeg,image/heic,image/heif,application/pdf" />
+                  </label>
+                  <span id="idUploadStatus" class="muted">No file uploaded</span>
+                </div>
+              </fieldset>
+
+              <label class="span-two">
+                Delivery notes
+                <textarea id="installNotes" name="installNotes" rows="4"></textarea>
+              </label>
+
+              <label class="consent-row">
+                <input id="consentCheck" type="checkbox" required />
+                <span>
+                  I confirm the information is accurate and authorize Polar Pals A/C Rentals to
+                  review my rental application. <a href="privacy.html">Privacy notice</a>
+                </span>
+              </label>
+
+              <div class="form-actions">
+                <button id="saveProfileButton" class="button button-secondary" type="submit">Save profile</button>
+                <button id="checkoutButton" class="button" type="button">Start subscription</button>
+              </div>
+            </form>
+          </section>
+        </div>
+      </section>
+
+      <section class="dashboard-section" id="dashboard" aria-labelledby="dashboard-title">
+        <div class="section-heading">
+          <p class="eyebrow">Dashboard</p>
+          <h2 id="dashboard-title">Manage your rental</h2>
+        </div>
+        <div class="dashboard-grid">
+          <article class="dashboard-card">
+            <h3>Subscription</h3>
+            <dl>
+              <div>
+                <dt>Status</dt>
+                <dd id="subscriptionStatus">Not started</dd>
+              </div>
+              <div>
+                <dt>Current units</dt>
+                <dd id="currentUnits">1</dd>
+              </div>
+              <div>
+                <dt>Renewal date</dt>
+                <dd id="renewalDate">Pending checkout</dd>
+              </div>
+            </dl>
+            <button id="portalButton" class="button button-secondary" type="button">Open billing portal</button>
+          </article>
+
+          <article class="dashboard-card">
+            <h3>A/C quantity</h3>
+            <label>
+              Units needed
+              <input id="dashboardQuantity" type="number" min="1" max="8" value="1" />
+            </label>
+            <button id="quantityButton" class="button" type="button">Update monthly plan</button>
+          </article>
+
+          <article class="dashboard-card">
+            <h3>Customer</h3>
+            <dl>
+              <div>
+                <dt>Email</dt>
+                <dd id="customerEmail">Signed out</dd>
+              </div>
+              <div>
+                <dt>Service address</dt>
+                <dd id="customerAddress">Not saved</dd>
+              </div>
+              <div>
+                <dt>Identification</dt>
+                <dd id="identityStatus">Required</dd>
+              </div>
+            </dl>
+          </article>
+        </div>
+      </section>
+
+      <section class="schedule-section" id="schedule" aria-labelledby="schedule-title">
+        <div class="section-heading">
+          <p class="eyebrow">Schedule</p>
+          <h2 id="schedule-title">Installation appointment</h2>
+        </div>
+        <div class="schedule-layout">
+          <div class="schedule-copy">
+            <h3>Pick an install time</h3>
+            <p>
+              Once your time is booked, Polar Pals will confirm delivery and installation details.
+            </p>
+            <a id="calendlyFallbackLink" class="button button-secondary" href="#" target="_blank" rel="noreferrer">
+              Open Calendly
+            </a>
+          </div>
+          <div id="calendlyWidget" class="calendly-host" aria-label="Calendly scheduling widget"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div>
+        <strong>Polar Pals A/C Rentals</strong>
+        <span data-config="contactLine">Call or text 757-555-COOL</span>
+      </div>
+      <nav aria-label="Footer navigation">
+        <a href="#apply">Apply</a>
+        <a href="#dashboard">Manage</a>
+        <a href="privacy.html">Privacy</a>
+      </nav>
+    </footer>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>
