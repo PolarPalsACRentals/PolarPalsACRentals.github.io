@@ -405,7 +405,9 @@ After that, sign in at `admin.html` with the same email and password.
 
 The admin map uses Leaflet with OpenStreetMap tiles. Customer markers appear after coordinates are saved to each customer profile.
 
-Click `Geocode missing` in the admin dashboard to geocode up to 10 missing customer addresses at a time. This uses the `geocode-customers` Supabase Edge Function and stores `latitude` and `longitude` on the customer profile.
+Click `Map addresses` in the admin dashboard to geocode up to 10 missing customer addresses at a time. This uses the `geocode-customers` Supabase Edge Function and stores `latitude` and `longitude` on the customer profile.
+
+If a saved pin looks wrong, select that customer and click `Remap pin`. The geocoder validates that returned coordinates are in the mainland U.S. and match the customer's state plus city or ZIP. If the exact street address is not available in OpenStreetMap, the dashboard may save an approximate city or ZIP match and label it as approximate.
 
 The geocoder uses OpenStreetMap Nominatim. Keep geocoding light: the public Nominatim service allows low-volume use and requires no more than one request per second. For larger customer lists, use a dedicated paid geocoding provider.
 

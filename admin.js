@@ -56,6 +56,7 @@ const elements = {
   serviceStatus: $("#adminServiceStatus"),
   adminNotes: $("#adminNotes"),
   openIdentityButton: $("#openIdentityButton"),
+  remapCustomerButton: $("#remapCustomerButton"),
   requestsList: $("#requestsList"),
   geocodeButton: $("#geocodeButton"),
   mapStatus: $("#mapStatus"),
@@ -128,6 +129,20 @@ function hasCoordinates(customer) {
   const latitude = Number(customer.latitude);
   const longitude = Number(customer.longitude);
   return Number.isFinite(latitude) && Number.isFinite(longitude);
+}
+
+function formatCoordinates(customer) {
+  if (!hasCoordinates(customer)) return "";
+  return `${Number(customer.latitude).toFixed(5)}, ${Number(customer.longitude).toFixed(5)}`;
+}
+
+function formatGeocodePrecision(value) {
+  const precision = String(value || "unknown");
+  if (precision === "address") return "Address match";
+  if (precision === "street") return "Street match";
+  if (precision === "city") return "Approximate city match";
+  if (precision === "postal") return "Approximate ZIP match";
+  return "Map match";
 }
 
 function selectedCustomer() {
@@ -204,20 +219,28 @@ function renderSelectedCustomer() {
     elements.customerDetail.textContent = "Select a customer.";
     elements.customerForm.hidden = true;
     elements.openIdentityButton.disabled = true;
+    elements.remapCustomerButton.disabled = true;
     return;
   }
 
   elements.detailTitle.textContent = customer.full_name || "Customer";
   elements.openIdentityButton.disabled = !customer.id_document_path;
+  elements.remapCustomerButton.disabled = !hasAddress(customer);
   elements.serviceStatus.value = customer.service_status || "lead";
   elements.adminNotes.value = customer.admin_notes || "";
   elements.customerForm.hidden = false;
+  const mapPin = hasCoordinates(customer)
+    ? `${formatCoordinates(customer)} (${formatGeocodePrecision(customer.geocode_precision)})`
+    : hasAddress(customer)
+      ? "Not mapped yet"
+      : "No address saved";
   elements.customerDetail.innerHTML = `
     <dl>
       <div><dt>Email</dt><dd>${escapeHtml(customer.email || "Not saved")}</dd></div>
       <div><dt>Phone</dt><dd>${escapeHtml(customer.phone || "Not saved")}</dd></div>
       <div><dt>Date of birth</dt><dd>${escapeHtml(customer.date_of_birth || "Not saved")}</dd></div>
       <div><dt>Address</dt><dd>${escapeHtml(fullAddress(customer) || "Not saved")}</dd></div>
+      <div><dt>Map pin</dt><dd>${escapeHtml(mapPin)}</dd></div>
       <div><dt>Units</dt><dd>${escapeHtml(customer.unit_quantity || 1)}</dd></div>
       <div><dt>Subscription</dt><dd>${escapeHtml(formatStatus(customer.subscription_status || "not started"))}</dd></div>
       <div><dt>Renewal date</dt><dd>${escapeHtml(formatDate(customer.current_period_end))}</dd></div>
@@ -315,10 +338,13 @@ function renderMap() {
   const mappedCustomers = state.customers.filter(hasCoordinates);
   mappedCustomers.forEach((customer) => {
     const marker = window.L.marker([Number(customer.latitude), Number(customer.longitude)]).addTo(state.map);
+    const precision = customer.geocode_precision
+      ? `<br><small>${escapeHtml(formatGeocodePrecision(customer.geocode_precision))}</small>`
+      : "";
     marker.bindPopup(`
       <strong>${escapeHtml(customer.full_name || "Customer")}</strong><br>
       ${escapeHtml(fullAddress(customer) || "")}<br>
-      ${escapeHtml(customer.unit_quantity || 1)} A/C unit${customer.unit_quantity === 1 ? "" : "s"}
+      ${escapeHtml(customer.unit_quantity || 1)} A/C unit${customer.unit_quantity === 1 ? "" : "s"}${precision}
     `);
     state.markers.push(marker);
   });
@@ -334,10 +360,12 @@ function renderMap() {
 
   const withAddresses = state.customers.filter(hasAddress).length;
   const needGeocoding = state.customers.filter((customer) => hasAddress(customer) && !hasCoordinates(customer)).length;
+  const approximate = mappedCustomers.filter((customer) => ["city", "postal"].includes(customer.geocode_precision)).length;
   const withoutAddresses = state.customers.length - withAddresses;
   const addressCopy = needGeocoding === 1 ? "address needs mapping" : "addresses need mapping";
+  const approximateCopy = approximate ? ` ${approximate} approximate.` : "";
   const noAddressCopy = withoutAddresses ? ` ${withoutAddresses} customer${withoutAddresses === 1 ? "" : "s"} have no saved address.` : "";
-  elements.mapStatus.textContent = `${mappedCustomers.length} mapped. ${needGeocoding} ${addressCopy}.${noAddressCopy}`;
+  elements.mapStatus.textContent = `${mappedCustomers.length} mapped.${approximateCopy} ${needGeocoding} ${addressCopy}.${noAddressCopy}`;
 }
 
 function renderAll() {
@@ -516,20 +544,28 @@ async function saveRequest(button) {
   }
 }
 
-async function geocodeCustomers() {
+async function geocodeCustomers(options = {}) {
   setBusy(true);
   try {
-    elements.mapStatus.textContent = "Mapping up to 10 saved addresses...";
+    const body = options.customerId
+      ? {
+          customerId: options.customerId
+        }
+      : {
+          limit: 10
+        };
+    elements.mapStatus.textContent = options.customerId
+      ? "Remapping the selected customer address..."
+      : "Mapping up to 10 saved addresses...";
     const { data, error } = await supabase.functions.invoke("geocode-customers", {
-      body: {
-        limit: 10
-      }
+      body
     });
 
     if (error) throw error;
     const updated = data?.updated || 0;
     const checked = data?.checked || 0;
-    showToast(`Mapped ${updated} of ${checked} checked address${checked === 1 ? "" : "es"}.`, "success");
+    const tone = updated ? "success" : "warning";
+    showToast(`Mapped ${updated} of ${checked} checked address${checked === 1 ? "" : "es"}.`, tone);
     await loadCustomers();
     renderAll();
   } catch (error) {
@@ -537,6 +573,19 @@ async function geocodeCustomers() {
   } finally {
     setBusy(false);
   }
+}
+
+async function remapSelectedCustomer() {
+  const customer = selectedCustomer();
+  if (!customer) return;
+  if (!hasAddress(customer)) {
+    showToast("This customer does not have an address to map.", "warning");
+    return;
+  }
+
+  await geocodeCustomers({
+    customerId: customer.id
+  });
 }
 
 function bindEvents() {
@@ -557,6 +606,7 @@ function bindEvents() {
   elements.statusFilter.addEventListener("change", renderCustomers);
   elements.customerForm.addEventListener("submit", saveSelectedCustomer);
   elements.openIdentityButton.addEventListener("click", openIdentityDocument);
+  elements.remapCustomerButton.addEventListener("click", remapSelectedCustomer);
   elements.geocodeButton.addEventListener("click", geocodeCustomers);
   window.addEventListener("resize", invalidateMapSoon);
   document.querySelector('a[href="#map"]')?.addEventListener("click", invalidateMapSoon);
