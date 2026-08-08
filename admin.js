@@ -220,7 +220,7 @@ function renderRequests() {
 
   elements.requestsList.innerHTML = state.requests
     .map((request) => {
-      const customer = request.customer_profiles || {};
+      const customer = state.customers.find((profile) => profile.id === request.user_id) || {};
       return `
         <article class="request-item" data-request-id="${request.id}">
           <div>
@@ -334,9 +334,7 @@ async function loadCustomers() {
 async function loadRequests() {
   const { data, error } = await supabase
     .from("cancellation_requests")
-    .select(
-      "*, customer_profiles(full_name, email, phone, address_line1, address_line2, city, region, postal_code, unit_quantity, subscription_status, service_status)"
-    )
+    .select("*")
     .order("created_at", { ascending: false });
 
   if (error) throw error;
@@ -353,7 +351,8 @@ async function loadAdminData() {
     return;
   }
 
-  await Promise.all([loadCustomers(), loadRequests()]);
+  await loadCustomers();
+  await loadRequests();
   renderAll();
 }
 
