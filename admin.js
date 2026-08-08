@@ -22,6 +22,9 @@ const supabase = hasLiveConfig
     })
   : null;
 
+const DEFAULT_MAP_CENTER = [39.5, -98.35];
+const DEFAULT_MAP_ZOOM = 4;
+
 const state = {
   session: null,
   isAdmin: false,
@@ -115,6 +118,16 @@ function fullAddress(customer) {
   ]
     .filter(Boolean)
     .join(", ");
+}
+
+function hasAddress(customer) {
+  return Boolean(fullAddress(customer));
+}
+
+function hasCoordinates(customer) {
+  const latitude = Number(customer.latitude);
+  const longitude = Number(customer.longitude);
+  return Number.isFinite(latitude) && Number.isFinite(longitude);
 }
 
 function selectedCustomer() {
@@ -252,28 +265,54 @@ function renderRequests() {
 }
 
 function initMap() {
-  if (state.map || !window.L) return;
+  if (state.map) return;
+
+  if (!window.L) {
+    elements.mapStatus.textContent = "The map library did not load. Refresh the page and check your connection.";
+    return;
+  }
 
   state.map = window.L.map("customerMap", {
-    scrollWheelZoom: false
-  }).setView([39.5, -98.35], 4);
+    doubleClickZoom: true,
+    dragging: true,
+    scrollWheelZoom: true,
+    touchZoom: true,
+    wheelPxPerZoomLevel: 80,
+    zoomControl: true
+  }).setView(DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM);
 
-  window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    keepBuffer: 3,
     maxZoom: 19,
+    subdomains: ["a", "b", "c"],
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
   }).addTo(state.map);
+
+  invalidateMapSoon();
+}
+
+function invalidateMapSoon() {
+  if (!state.map) return;
+
+  [0, 80, 250, 700].forEach((delay) => {
+    window.setTimeout(() => {
+      if (state.map) {
+        state.map.invalidateSize({ animate: false, pan: false });
+      }
+    }, delay);
+  });
 }
 
 function renderMap() {
   if (!(state.session && state.isAdmin)) return;
   initMap();
   if (!state.map) return;
-  window.setTimeout(() => state.map.invalidateSize(), 50);
+  invalidateMapSoon();
 
   state.markers.forEach((marker) => marker.remove());
   state.markers = [];
 
-  const mappedCustomers = state.customers.filter((customer) => customer.latitude && customer.longitude);
+  const mappedCustomers = state.customers.filter(hasCoordinates);
   mappedCustomers.forEach((customer) => {
     const marker = window.L.marker([Number(customer.latitude), Number(customer.longitude)]).addTo(state.map);
     marker.bindPopup(`
@@ -286,11 +325,19 @@ function renderMap() {
 
   if (state.markers.length) {
     const group = window.L.featureGroup(state.markers);
-    state.map.fitBounds(group.getBounds().pad(0.18));
+    state.map.fitBounds(group.getBounds().pad(0.18), {
+      maxZoom: 14
+    });
+  } else {
+    state.map.setView(DEFAULT_MAP_CENTER, DEFAULT_MAP_ZOOM);
   }
 
-  const missing = state.customers.length - mappedCustomers.length;
-  elements.mapStatus.textContent = `${mappedCustomers.length} mapped, ${missing} missing coordinates.`;
+  const withAddresses = state.customers.filter(hasAddress).length;
+  const needGeocoding = state.customers.filter((customer) => hasAddress(customer) && !hasCoordinates(customer)).length;
+  const withoutAddresses = state.customers.length - withAddresses;
+  const addressCopy = needGeocoding === 1 ? "address needs mapping" : "addresses need mapping";
+  const noAddressCopy = withoutAddresses ? ` ${withoutAddresses} customer${withoutAddresses === 1 ? "" : "s"} have no saved address.` : "";
+  elements.mapStatus.textContent = `${mappedCustomers.length} mapped. ${needGeocoding} ${addressCopy}.${noAddressCopy}`;
 }
 
 function renderAll() {
@@ -472,6 +519,7 @@ async function saveRequest(button) {
 async function geocodeCustomers() {
   setBusy(true);
   try {
+    elements.mapStatus.textContent = "Mapping up to 10 saved addresses...";
     const { data, error } = await supabase.functions.invoke("geocode-customers", {
       body: {
         limit: 10
@@ -479,7 +527,9 @@ async function geocodeCustomers() {
     });
 
     if (error) throw error;
-    showToast(`Geocoded ${data.updated} customer location${data.updated === 1 ? "" : "s"}.`, "success");
+    const updated = data?.updated || 0;
+    const checked = data?.checked || 0;
+    showToast(`Mapped ${updated} of ${checked} checked address${checked === 1 ? "" : "es"}.`, "success");
     await loadCustomers();
     renderAll();
   } catch (error) {
@@ -508,6 +558,8 @@ function bindEvents() {
   elements.customerForm.addEventListener("submit", saveSelectedCustomer);
   elements.openIdentityButton.addEventListener("click", openIdentityDocument);
   elements.geocodeButton.addEventListener("click", geocodeCustomers);
+  window.addEventListener("resize", invalidateMapSoon);
+  document.querySelector('a[href="#map"]')?.addEventListener("click", invalidateMapSoon);
 
   elements.customersTableBody.addEventListener("click", (event) => {
     const row = event.target.closest("[data-customer-id]");
