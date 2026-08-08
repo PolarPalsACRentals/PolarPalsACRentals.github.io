@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Admin Dashboard | Polar Pals A/C Rentals</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=Nunito:wght@700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIINfQ9p8VF2xO3iJzZ5Lx5i6+RX7d2H5h8="
+      crossorigin=""
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="config.js"></script>
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin=""
+    ></script>
+    <script type="module" src="admin.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand-link" href="index.html#top" aria-label="Polar Pals home">
+        <img src="assets/polar-pals-brand.png" alt="" />
+        <span>Polar Pals Admin</span>
+      </a>
+      <nav class="top-nav" aria-label="Admin navigation">
+        <a href="#customers">Customers</a>
+        <a href="#requests">Requests</a>
+        <a href="#map">Map</a>
+        <a href="index.html">Website</a>
+      </nav>
+      <button id="adminSignOutButton" class="button button-small" type="button" hidden>Sign out</button>
+    </header>
+
+    <main class="admin-main">
+      <section class="admin-hero" aria-labelledby="admin-title">
+        <div>
+          <p class="eyebrow">Operations</p>
+          <h1 id="admin-title">Customer dashboard</h1>
+        </div>
+        <p>
+          Review subscriptions, service status, cancellation requests, identity documents, and
+          customer locations.
+        </p>
+      </section>
+
+      <section id="adminGate" class="admin-gate" aria-labelledby="admin-login-title">
+        <div id="adminSetupBanner" class="setup-banner" hidden>
+          Add your public Supabase URL and publishable key in <code>config.js</code>.
+        </div>
+        <form id="adminSignInForm" class="work-panel admin-login-form">
+          <div class="section-heading">
+            <p class="eyebrow">Admin</p>
+            <h2 id="admin-login-title">Sign in</h2>
+          </div>
+          <label>
+            Email
+            <input id="adminEmail" type="email" autocomplete="email" required />
+          </label>
+          <label>
+            Password
+            <input id="adminPassword" type="password" autocomplete="current-password" required />
+          </label>
+          <button class="button" type="submit">Sign in</button>
+          <p id="adminAuthHelp" class="muted">
+            Your user must be added to <code>admin_users</code> before this dashboard will open.
+          </p>
+        </form>
+      </section>
+
+      <section id="adminApp" class="admin-app" hidden>
+        <div class="admin-toolbar">
+          <div class="admin-stat">
+            <span>Total customers</span>
+            <strong id="totalCustomers">0</strong>
+          </div>
+          <div class="admin-stat">
+            <span>Active subscriptions</span>
+            <strong id="activeSubscriptions">0</strong>
+          </div>
+          <div class="admin-stat">
+            <span>Open requests</span>
+            <strong id="openRequests">0</strong>
+          </div>
+          <button id="refreshAdminButton" class="button button-secondary" type="button">Refresh</button>
+        </div>
+
+        <section class="admin-layout" id="customers" aria-labelledby="customers-title">
+          <div class="work-panel admin-list-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Customers</p>
+                <h2 id="customers-title">Accounts</h2>
+              </div>
+            </div>
+            <div class="admin-filters">
+              <label>
+                Search
+                <input id="customerSearch" placeholder="Name, email, phone, address" />
+              </label>
+              <label>
+                Status
+                <select id="statusFilter">
+                  <option value="">All statuses</option>
+                  <option value="lead">Lead</option>
+                  <option value="active">Active</option>
+                  <option value="install_scheduled">Install scheduled</option>
+                  <option value="installed">Installed</option>
+                  <option value="cancellation_requested">Cancellation requested</option>
+                  <option value="service_ending">Service ending</option>
+                  <option value="ended">Ended</option>
+                  <option value="paused">Paused</option>
+                  <option value="issue">Issue</option>
+                </select>
+              </label>
+            </div>
+            <div class="table-wrap">
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th>Customer</th>
+                    <th>Units</th>
+                    <th>Subscription</th>
+                    <th>Service</th>
+                  </tr>
+                </thead>
+                <tbody id="customersTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <aside class="work-panel admin-detail-panel" aria-labelledby="detail-title">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Selected</p>
+                <h2 id="detail-title">Customer</h2>
+              </div>
+              <button id="openIdentityButton" class="ghost-button" type="button">ID</button>
+            </div>
+            <div id="customerDetail" class="admin-detail-empty">Select a customer.</div>
+            <form id="adminCustomerForm" class="admin-customer-form" hidden>
+              <label>
+                Service status
+                <select id="adminServiceStatus">
+                  <option value="lead">Lead</option>
+                  <option value="active">Active</option>
+                  <option value="install_scheduled">Install scheduled</option>
+                  <option value="installed">Installed</option>
+                  <option value="cancellation_requested">Cancellation requested</option>
+                  <option value="service_ending">Service ending</option>
+                  <option value="ended">Ended</option>
+                  <option value="paused">Paused</option>
+                  <option value="issue">Issue</option>
+                </select>
+              </label>
+              <label>
+                Admin notes
+                <textarea id="adminNotes" rows="5"></textarea>
+              </label>
+              <button class="button" type="submit">Save customer</button>
+            </form>
+          </aside>
+        </section>
+
+        <section class="admin-grid" id="requests" aria-labelledby="requests-title">
+          <div class="work-panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Cancellation</p>
+                <h2 id="requests-title">Requests</h2>
+              </div>
+            </div>
+            <div id="requestsList" class="requests-list"></div>
+          </div>
+
+          <div class="work-panel" id="map">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Map</p>
+                <h2>Customer locations</h2>
+              </div>
+              <button id="geocodeButton" class="button button-secondary" type="button">Geocode missing</button>
+            </div>
+            <div id="customerMap" class="customer-map"></div>
+            <p id="mapStatus" class="muted">Mapped customers appear after addresses are geocoded.</p>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <div id="adminToast" class="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>
