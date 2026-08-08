@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient, type User } from "npm:@supabase/supabase-js@2.45.4";
+import { createClient, type SupabaseClient, type User } from "npm:@supabase/supabase-js@2";
 
 export function requiredEnv(name: string) {
   const value = Deno.env.get(name);
@@ -6,8 +6,29 @@ export function requiredEnv(name: string) {
   return value;
 }
 
+function defaultSupabaseSecretKey() {
+  const secretKeys = Deno.env.get("SUPABASE_SECRET_KEYS");
+  if (!secretKeys) return "";
+
+  try {
+    const parsed = JSON.parse(secretKeys) as Record<string, string>;
+    return parsed.default || Object.values(parsed)[0] || "";
+  } catch {
+    return "";
+  }
+}
+
 export function getAdminClient() {
-  return createClient(requiredEnv("SUPABASE_URL"), requiredEnv("SUPABASE_SERVICE_ROLE_KEY"), {
+  const adminKey =
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ||
+    defaultSupabaseSecretKey() ||
+    Deno.env.get("PROJECT_ADMIN_KEY");
+
+  if (!adminKey) {
+    throw new Error("Missing Supabase admin key. Hosted Edge Functions should provide one automatically.");
+  }
+
+  return createClient(requiredEnv("SUPABASE_URL"), adminKey, {
     auth: {
       autoRefreshToken: false,
       persistSession: false

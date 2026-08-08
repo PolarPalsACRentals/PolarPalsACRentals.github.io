@@ -58,7 +58,7 @@
             <span>Quality units</span>
             <span>Flexible terms</span>
             <span>Fast delivery</span>
-            <span>Cancel anytime</span>
+            <span>Cancel by request</span>
           </div>
         </div>
       </section>
@@ -93,7 +93,7 @@
             <ul>
               <li>One clean window A/C unit</li>
               <li>Delivery and installation scheduling</li>
-              <li>Customer dashboard and billing portal</li>
+              <li>Customer dashboard and billing support</li>
             </ul>
           </article>
           <article class="plan-card plan-card-highlight">
@@ -111,12 +111,12 @@
           <article class="plan-card">
             <div>
               <p class="plan-kicker">Seasonal</p>
-              <h3>Cancel anytime</h3>
+              <h3>End service by request</h3>
               <p class="price">No one-time checkout</p>
             </div>
             <ul>
               <li>Monthly billing cycle</li>
-              <li>Stripe customer portal access</li>
+              <li>Secure payment method updates</li>
               <li>Plan status in your dashboard</li>
             </ul>
           </article>
@@ -320,7 +320,7 @@
                 <dd id="renewalDate">Pending checkout</dd>
               </div>
             </dl>
-            <button id="portalButton" class="button button-secondary" type="button">Open billing portal</button>
+            <button id="portalButton" class="button button-secondary" type="button">Billing and invoices</button>
           </article>
 
           <article class="dashboard-card">
@@ -348,6 +348,25 @@
                 <dd id="identityStatus">Required</dd>
               </div>
             </dl>
+          </article>
+
+          <article class="dashboard-card">
+            <h3>Cancel service request</h3>
+            <p class="dashboard-note">
+              Submit a request and Polar Pals will review the account before ending service.
+            </p>
+            <form id="cancellationForm" class="mini-form">
+              <label>
+                Preferred end date
+                <input id="preferredEndDate" type="date" />
+              </label>
+              <label>
+                Notes
+                <textarea id="cancellationReason" rows="3" placeholder="Tell us what changed"></textarea>
+              </label>
+              <button id="cancellationButton" class="button button-secondary" type="submit">Request cancellation</button>
+            </form>
+            <div id="cancellationStatus" class="request-status">No cancellation requests</div>
           </article>
         </div>
       </section>
@@ -380,6 +399,7 @@
       <nav aria-label="Footer navigation">
         <a href="#apply">Apply</a>
         <a href="#dashboard">Manage</a>
+        <a href="admin.html">Admin</a>
         <a href="privacy.html">Privacy</a>
       </nav>
     </footer>

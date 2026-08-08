@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const defaultConfig = {
   supabaseUrl: "",
   supabaseAnonKey: "",
+  authRedirectUrl: "",
   calendlyUrl: "",
   unitPriceLabel: "$129/mo per unit",
   unitPriceCents: 12900,
@@ -35,6 +36,7 @@ const supabase = hasLiveConfig
 const state = {
   session: null,
   profile: null,
+  cancellationRequests: [],
   loading: false,
   calendlyReady: false
 };
@@ -53,6 +55,9 @@ const elements = {
   checkoutButton: $("#checkoutButton"),
   portalButton: $("#portalButton"),
   quantityButton: $("#quantityButton"),
+  cancellationForm: $("#cancellationForm"),
+  cancellationButton: $("#cancellationButton"),
+  cancellationStatus: $("#cancellationStatus"),
   unitQuantity: $("#unitQuantity"),
   dashboardQuantity: $("#dashboardQuantity"),
   authStatus: $("#authStatus"),
@@ -118,7 +123,7 @@ function requireSupabase() {
 }
 
 function currentAuthRedirectUrl() {
-  return `${window.location.origin}${window.location.pathname}`;
+  return config.authRedirectUrl || `${window.location.origin}${window.location.pathname}`;
 }
 
 function renderAuthState() {
@@ -132,6 +137,7 @@ function renderAuthState() {
   elements.portalButton.dataset.locked = signedIn ? "false" : "true";
   elements.quantityButton.dataset.locked = signedIn ? "false" : "true";
   elements.checkoutButton.dataset.locked = signedIn ? "false" : "true";
+  elements.cancellationButton.dataset.locked = signedIn ? "false" : "true";
 }
 
 function profilePayloadFromForm(idDocumentPath) {
@@ -200,9 +206,17 @@ function renderProfile() {
   elements.portalButton.dataset.locked = hasCustomer ? "false" : "true";
   elements.quantityButton.disabled = !hasSubscription;
   elements.quantityButton.dataset.locked = hasSubscription ? "false" : "true";
+  elements.cancellationButton.disabled = !hasSubscription || hasOpenCancellationRequest();
+  elements.cancellationButton.dataset.locked =
+    hasSubscription && !hasOpenCancellationRequest() ? "false" : "true";
   elements.checkoutButton.disabled = hasSubscription;
   elements.checkoutButton.dataset.locked = hasSubscription ? "true" : "false";
   elements.checkoutButton.textContent = hasSubscription ? "Subscription active" : "Start subscription";
+}
+
+function hasOpenCancellationRequest() {
+  const openStatuses = ["pending", "reviewed", "approved"];
+  return state.cancellationRequests.some((request) => openStatuses.includes(request.status));
 }
 
 function hasManageableSubscription(profile = state.profile) {
@@ -223,6 +237,47 @@ async function loadProfile() {
   if (error) throw error;
   state.profile = data;
   renderProfile();
+}
+
+function formatRequestStatus(status) {
+  return String(status || "pending").replace(/_/g, " ");
+}
+
+function renderCancellationRequests() {
+  const latest = state.cancellationRequests[0];
+  const activeSubscription = hasManageableSubscription();
+
+  if (!latest) {
+    elements.cancellationStatus.textContent = activeSubscription
+      ? "No cancellation requests"
+      : "Available after subscription starts";
+  } else {
+    const created = new Intl.DateTimeFormat("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric"
+    }).format(new Date(latest.created_at));
+    elements.cancellationStatus.textContent = `Latest request: ${formatRequestStatus(latest.status)} on ${created}`;
+  }
+
+  elements.cancellationButton.disabled = !activeSubscription || hasOpenCancellationRequest();
+  elements.cancellationButton.dataset.locked =
+    activeSubscription && !hasOpenCancellationRequest() ? "false" : "true";
+}
+
+async function loadCancellationRequests() {
+  if (!requireSupabase() || !state.session?.user) return;
+
+  const { data, error } = await supabase
+    .from("cancellation_requests")
+    .select("*")
+    .eq("user_id", state.session.user.id)
+    .order("created_at", { ascending: false })
+    .limit(5);
+
+  if (error) throw error;
+  state.cancellationRequests = data || [];
+  renderCancellationRequests();
 }
 
 function validateProfile(payload) {
@@ -342,6 +397,36 @@ async function updateSubscriptionQuantity() {
   await loadProfile();
 }
 
+async function requestCancellation(event) {
+  event.preventDefault();
+  if (!requireSupabase() || !state.session?.user) return;
+
+  if (!hasManageableSubscription()) {
+    throw new Error("A subscription is required before requesting cancellation.");
+  }
+
+  if (hasOpenCancellationRequest()) {
+    throw new Error("You already have a cancellation request under review.");
+  }
+
+  const reason = $("#cancellationReason").value.trim() || null;
+  const preferredEndDate = $("#preferredEndDate").value || null;
+
+  const { error } = await supabase.from("cancellation_requests").insert({
+    user_id: state.session.user.id,
+    reason,
+    preferred_end_date: preferredEndDate
+  });
+
+  if (error) throw error;
+
+  $("#cancellationReason").value = "";
+  $("#preferredEndDate").value = "";
+  showToast("Cancellation request sent. Polar Pals will review it before ending service.", "success");
+  await loadCancellationRequests();
+  await loadProfile();
+}
+
 async function signUp(event) {
   event.preventDefault();
   if (!requireSupabase()) return;
@@ -406,8 +491,10 @@ async function signOut() {
     await supabase.auth.signOut();
     state.session = null;
     state.profile = null;
+    state.cancellationRequests = [];
     renderAuthState();
     renderProfile();
+    renderCancellationRequests();
     showToast("Signed out.", "success");
   } catch (error) {
     showToast(error.message, "error");
@@ -532,6 +619,18 @@ function bindEvents() {
     }
   });
 
+  elements.cancellationForm.addEventListener("submit", async (event) => {
+    setBusy(true);
+    try {
+      await requestCancellation(event);
+    } catch (error) {
+      event.preventDefault();
+      showToast(error.message, "error");
+    } finally {
+      setBusy(false);
+    }
+  });
+
   [elements.unitQuantity, elements.dashboardQuantity].forEach((input) => {
     input.addEventListener("input", () => {
       const units = clampUnits(input.value);
@@ -545,6 +644,7 @@ function bindEvents() {
 async function initAuth() {
   renderAuthState();
   renderProfile();
+  renderCancellationRequests();
 
   if (!supabase) return;
 
@@ -559,6 +659,7 @@ async function initAuth() {
 
   if (state.session?.user) {
     await loadProfile();
+    await loadCancellationRequests();
   }
 
   supabase.auth.onAuthStateChange(async (_event, session) => {
@@ -566,6 +667,7 @@ async function initAuth() {
     renderAuthState();
     if (session?.user) {
       await loadProfile();
+      await loadCancellationRequests();
     }
   });
 }

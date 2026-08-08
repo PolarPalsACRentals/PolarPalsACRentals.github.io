@@ -11,3 +11,6 @@ verify_jwt = false
 
 [functions.stripe-webhook]
 verify_jwt = false
+
+[functions.geocode-customers]
+verify_jwt = false
