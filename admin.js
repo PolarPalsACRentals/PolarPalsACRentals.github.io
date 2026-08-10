@@ -2,7 +2,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const defaultConfig = {
   supabaseUrl: "",
-  supabaseAnonKey: ""
+  supabaseAnonKey: "",
+  maxUnits: 8
 };
 
 const config = { ...defaultConfig, ...(window.POLAR_PALS_CONFIG || {}) };
@@ -53,6 +54,17 @@ const elements = {
   detailTitle: $("#detail-title"),
   customerDetail: $("#customerDetail"),
   customerForm: $("#adminCustomerForm"),
+  fullName: $("#adminFullName"),
+  customerEmail: $("#adminCustomerEmail"),
+  phone: $("#adminPhone"),
+  dateOfBirth: $("#adminDateOfBirth"),
+  unitQuantity: $("#adminUnitQuantity"),
+  addressLine1: $("#adminAddressLine1"),
+  addressLine2: $("#adminAddressLine2"),
+  city: $("#adminCity"),
+  region: $("#adminRegion"),
+  postalCode: $("#adminPostalCode"),
+  installNotes: $("#adminInstallNotes"),
   serviceStatus: $("#adminServiceStatus"),
   adminNotes: $("#adminNotes"),
   openIdentityButton: $("#openIdentityButton"),
@@ -109,6 +121,29 @@ function formatDate(value) {
   }).format(new Date(value));
 }
 
+function maxUnits() {
+  const parsed = Number.parseInt(String(config.maxUnits || "8"), 10);
+  if (!Number.isFinite(parsed)) return 8;
+  return Math.min(Math.max(parsed, 1), 8);
+}
+
+function clampUnits(value) {
+  const parsed = Number.parseInt(String(value || "1"), 10);
+  if (Number.isNaN(parsed)) return 1;
+  return Math.min(Math.max(parsed, 1), maxUnits());
+}
+
+function populateUnitOptions() {
+  elements.unitQuantity.innerHTML = "";
+
+  for (let units = 1; units <= maxUnits(); units += 1) {
+    const option = document.createElement("option");
+    option.value = String(units);
+    option.textContent = `${units} A/C unit${units === 1 ? "" : "s"}`;
+    elements.unitQuantity.append(option);
+  }
+}
+
 function fullAddress(customer) {
   return [
     customer.address_line1,
@@ -147,6 +182,25 @@ function formatGeocodePrecision(value) {
 
 function selectedCustomer() {
   return state.customers.find((customer) => customer.id === state.selectedCustomerId) || null;
+}
+
+function adminPayloadFromForm(customer) {
+  return {
+    customerId: customer.id,
+    full_name: elements.fullName.value.trim(),
+    email: elements.customerEmail.value.trim(),
+    phone: elements.phone.value.trim(),
+    date_of_birth: elements.dateOfBirth.value || null,
+    unit_quantity: clampUnits(elements.unitQuantity.value),
+    address_line1: elements.addressLine1.value.trim(),
+    address_line2: elements.addressLine2.value.trim() || null,
+    city: elements.city.value.trim(),
+    region: elements.region.value.trim().toUpperCase(),
+    postal_code: elements.postalCode.value.trim(),
+    install_notes: elements.installNotes.value.trim() || null,
+    service_status: elements.serviceStatus.value,
+    admin_notes: elements.adminNotes.value.trim() || null
+  };
 }
 
 function renderShell() {
@@ -226,6 +280,17 @@ function renderSelectedCustomer() {
   elements.detailTitle.textContent = customer.full_name || "Customer";
   elements.openIdentityButton.disabled = !customer.id_document_path;
   elements.remapCustomerButton.disabled = !hasAddress(customer);
+  elements.fullName.value = customer.full_name || "";
+  elements.customerEmail.value = customer.email || "";
+  elements.phone.value = customer.phone || "";
+  elements.dateOfBirth.value = customer.date_of_birth || "";
+  elements.unitQuantity.value = String(clampUnits(customer.unit_quantity || 1));
+  elements.addressLine1.value = customer.address_line1 || "";
+  elements.addressLine2.value = customer.address_line2 || "";
+  elements.city.value = customer.city || "";
+  elements.region.value = customer.region || "";
+  elements.postalCode.value = customer.postal_code || "";
+  elements.installNotes.value = customer.install_notes || "";
   elements.serviceStatus.value = customer.service_status || "lead";
   elements.adminNotes.value = customer.admin_notes || "";
   elements.customerForm.hidden = false;
@@ -477,13 +542,9 @@ async function saveSelectedCustomer(event) {
 
   setBusy(true);
   try {
-    const { error } = await supabase
-      .from("customer_profiles")
-      .update({
-        service_status: elements.serviceStatus.value,
-        admin_notes: elements.adminNotes.value.trim() || null
-      })
-      .eq("id", customer.id);
+    const { error } = await supabase.functions.invoke("admin-update-customer", {
+      body: adminPayloadFromForm(customer)
+    });
 
     if (error) throw error;
     showToast("Customer saved.", "success");
@@ -627,6 +688,7 @@ function bindEvents() {
 }
 
 async function init() {
+  populateUnitOptions();
   bindEvents();
   renderShell();
 

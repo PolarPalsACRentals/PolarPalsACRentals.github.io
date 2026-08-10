@@ -146,20 +146,66 @@
             </div>
             <div id="customerDetail" class="admin-detail-empty">Select a customer.</div>
             <form id="adminCustomerForm" class="admin-customer-form" hidden>
-              <label>
-                Service status
-                <select id="adminServiceStatus">
-                  <option value="lead">Lead</option>
-                  <option value="active">Active</option>
-                  <option value="install_scheduled">Install scheduled</option>
-                  <option value="installed">Installed</option>
-                  <option value="cancellation_requested">Cancellation requested</option>
-                  <option value="service_ending">Service ending</option>
-                  <option value="ended">Ended</option>
-                  <option value="paused">Paused</option>
-                  <option value="issue">Issue</option>
-                </select>
-              </label>
+              <div class="admin-edit-grid">
+                <label>
+                  Full name
+                  <input id="adminFullName" />
+                </label>
+                <label>
+                  Email
+                  <input id="adminCustomerEmail" type="email" />
+                </label>
+                <label>
+                  Phone
+                  <input id="adminPhone" type="tel" />
+                </label>
+                <label>
+                  Date of birth
+                  <input id="adminDateOfBirth" type="date" />
+                </label>
+                <label>
+                  A/C units
+                  <select id="adminUnitQuantity"></select>
+                </label>
+                <label>
+                  Service status
+                  <select id="adminServiceStatus">
+                    <option value="lead">Lead</option>
+                    <option value="active">Active</option>
+                    <option value="install_scheduled">Install scheduled</option>
+                    <option value="installed">Installed</option>
+                    <option value="cancellation_requested">Cancellation requested</option>
+                    <option value="service_ending">Service ending</option>
+                    <option value="ended">Ended</option>
+                    <option value="paused">Paused</option>
+                    <option value="issue">Issue</option>
+                  </select>
+                </label>
+                <label class="span-two">
+                  Street address
+                  <input id="adminAddressLine1" />
+                </label>
+                <label class="span-two">
+                  Apartment, suite, floor
+                  <input id="adminAddressLine2" />
+                </label>
+                <label>
+                  City
+                  <input id="adminCity" />
+                </label>
+                <label>
+                  State
+                  <input id="adminRegion" maxlength="2" />
+                </label>
+                <label>
+                  ZIP code
+                  <input id="adminPostalCode" />
+                </label>
+                <label class="span-two">
+                  Delivery notes
+                  <textarea id="adminInstallNotes" rows="3"></textarea>
+                </label>
+              </div>
               <label>
                 Admin notes
                 <textarea id="adminNotes" rows="5"></textarea>

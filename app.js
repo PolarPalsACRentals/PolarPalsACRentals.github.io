@@ -93,10 +93,32 @@ function formatCurrencyFromCents(cents) {
   }).format(cents / 100);
 }
 
+function maxUnits() {
+  const parsed = Number.parseInt(String(config.maxUnits || "8"), 10);
+  if (!Number.isFinite(parsed)) return 8;
+  return Math.min(Math.max(parsed, 1), 8);
+}
+
 function clampUnits(value) {
   const parsed = Number.parseInt(value, 10);
   if (Number.isNaN(parsed)) return 1;
-  return Math.min(Math.max(parsed, 1), config.maxUnits || 8);
+  return Math.min(Math.max(parsed, 1), maxUnits());
+}
+
+function populateUnitOptions() {
+  [elements.unitQuantity, elements.dashboardQuantity].forEach((select) => {
+    const current = clampUnits(select.value || 1);
+    select.innerHTML = "";
+
+    for (let units = 1; units <= maxUnits(); units += 1) {
+      const option = document.createElement("option");
+      option.value = String(units);
+      option.textContent = `${units} A/C unit${units === 1 ? "" : "s"}`;
+      select.append(option);
+    }
+
+    select.value = String(current);
+  });
 }
 
 function updatePlanSummary() {
@@ -632,7 +654,7 @@ function bindEvents() {
   });
 
   [elements.unitQuantity, elements.dashboardQuantity].forEach((input) => {
-    input.addEventListener("input", () => {
+    input.addEventListener("change", () => {
       const units = clampUnits(input.value);
       elements.unitQuantity.value = units;
       elements.dashboardQuantity.value = units;
@@ -686,6 +708,7 @@ function initSetupBanner() {
 }
 
 async function init() {
+  populateUnitOptions();
   applyConfigText();
   bindEvents();
   initSetupBanner();

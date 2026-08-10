@@ -12,6 +12,7 @@ A static GitHub Pages website with a Supabase backend, Stripe recurring subscrip
   - `create-checkout-session`
   - `create-portal-session`
   - `update-unit-quantity`
+  - `admin-update-customer`
   - `stripe-webhook`
   - `geocode-customers`
 - Starter privacy notice: `privacy.html`
@@ -245,6 +246,7 @@ This happens from your terminal.
 supabase functions deploy create-checkout-session
 supabase functions deploy create-portal-session
 supabase functions deploy update-unit-quantity
+supabase functions deploy admin-update-customer
 supabase functions deploy stripe-webhook
 supabase functions deploy geocode-customers
 ```
@@ -329,6 +331,7 @@ Supabase makes updated secrets available to Edge Functions immediately. Redeploy
 supabase functions deploy create-checkout-session
 supabase functions deploy create-portal-session
 supabase functions deploy update-unit-quantity
+supabase functions deploy admin-update-customer
 supabase functions deploy stripe-webhook
 supabase functions deploy geocode-customers
 ```
@@ -379,7 +382,12 @@ The dashboard lets an admin:
 - Update customer service status and admin notes
 - Open a temporary signed link to a customer's uploaded ID
 - Review and update cancellation requests
+- Edit customer profile details and A/C unit counts
 - View geocoded customer addresses on a map
+
+When an admin changes a subscribed customer's A/C unit count, the `admin-update-customer`
+Edge Function updates Stripe subscription quantity and then saves the new count in Supabase.
+For customers without an active Stripe subscription, it updates only the saved profile.
 
 ### Add Yourself As Admin
 
@@ -463,6 +471,7 @@ You should see:
 create-checkout-session
 create-portal-session
 update-unit-quantity
+admin-update-customer
 stripe-webhook
 geocode-customers
 ```
@@ -473,6 +482,7 @@ If any are missing, deploy them:
 supabase functions deploy create-checkout-session --project-ref YOUR_PROJECT_REF
 supabase functions deploy create-portal-session --project-ref YOUR_PROJECT_REF
 supabase functions deploy update-unit-quantity --project-ref YOUR_PROJECT_REF
+supabase functions deploy admin-update-customer --project-ref YOUR_PROJECT_REF
 supabase functions deploy stripe-webhook --project-ref YOUR_PROJECT_REF
 supabase functions deploy geocode-customers --project-ref YOUR_PROJECT_REF
 ```
