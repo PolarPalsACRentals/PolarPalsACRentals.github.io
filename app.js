@@ -401,7 +401,17 @@ async function openBillingPortal() {
     body: {}
   });
 
-  if (error) throw error;
+  if (error) {
+    let message = "Unable to open billing. Please try again or contact Polar Pals for help.";
+    try {
+      const details = await error.context?.json();
+      if (typeof details?.error === "string") message = details.error;
+      else if (typeof details?.message === "string") message = details.message;
+    } catch {
+      // Gateway and network failures may not have a JSON response.
+    }
+    throw new Error(message);
+  }
   if (!data?.url) throw new Error("Stripe portal did not return a URL.");
   window.location.assign(data.url);
 }
@@ -698,7 +708,7 @@ function initSetupBanner() {
   elements.setupBanner.hidden = hasLiveConfig;
 
   if (!hasLiveConfig) {
-    $$("#signUpForm input, #signInForm input, #profileForm input, #profileForm textarea").forEach((input) => {
+    $$("#signUpForm input, #signInForm input, #profileForm input, #profileForm select, #profileForm textarea").forEach((input) => {
       input.disabled = true;
     });
     $$("button").forEach((button) => {

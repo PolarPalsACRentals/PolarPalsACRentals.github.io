@@ -234,7 +234,16 @@
                   </label>
                   <label>
                     A/C units
-                    <select id="unitQuantity" name="unitQuantity" required></select>
+                    <select id="unitQuantity" name="unitQuantity" required>
+                      <option value="1">1 A/C unit</option>
+                      <option value="2">2 A/C units</option>
+                      <option value="3">3 A/C units</option>
+                      <option value="4">4 A/C units</option>
+                      <option value="5">5 A/C units</option>
+                      <option value="6">6 A/C units</option>
+                      <option value="7">7 A/C units</option>
+                      <option value="8">8 A/C units</option>
+                    </select>
                   </label>
                 </div>
               </fieldset>
@@ -320,14 +329,24 @@
                 <dd id="renewalDate">Pending checkout</dd>
               </div>
             </dl>
-            <button id="portalButton" class="button button-secondary" type="button">Billing and invoices</button>
+            <p>Update your payment method, view invoices, or pay an outstanding invoice securely through Stripe. Monthly payments continue on your subscription schedule. To cancel, use the cancellation request form below.</p>
+            <button id="portalButton" class="button button-secondary" type="button">Manage payment method and invoices</button>
           </article>
 
           <article class="dashboard-card">
             <h3>A/C quantity</h3>
             <label>
               Units needed
-              <select id="dashboardQuantity"></select>
+              <select id="dashboardQuantity">
+                <option value="1">1 A/C unit</option>
+                <option value="2">2 A/C units</option>
+                <option value="3">3 A/C units</option>
+                <option value="4">4 A/C units</option>
+                <option value="5">5 A/C units</option>
+                <option value="6">6 A/C units</option>
+                <option value="7">7 A/C units</option>
+                <option value="8">8 A/C units</option>
+              </select>
             </label>
             <button id="quantityButton" class="button" type="button">Update monthly plan</button>
           </article>
