@@ -488,3 +488,29 @@ supabase functions deploy geocode-customers --project-ref YOUR_PROJECT_REF
 ```
 
 Before accepting live customers, replace the starter privacy notice with your final policy and confirm your identity-document retention process.
+
+## Admin service cancellation and previous customers
+
+The customer dashboard's cancellation form accepts an optional reason. In the admin panel, select the customer, review their request reason and preferred end date, optionally add an admin reason, then choose **Cancel service and stop monthly billing** and confirm. This action ends service immediately, regardless of the preferred date. It cancels the verified Stripe rental subscription without creating a final prorated invoice or issuing a refund. Existing balances are not forgiven. Stripe's cancellation behavior is documented at https://docs.stripe.com/api/subscriptions/cancel?api-version=2024-06-20.
+
+The customer profile is retained with service stage `ended`, displayed as **Previous customer** in the list and filter. The immutable `service_cancellations` history stores the cancellation date, administrator, subscription, admin reason (or customer reason when no admin reason was provided), and the original customer reason separately. Open requests are marked completed in the same database transaction. Changing a request status or service stage manually still does not cancel Stripe billing.
+
+Deploy in this order:
+
+```bash
+supabase db push
+supabase functions deploy admin-cancel-service --project-ref YOUR_PROJECT_REF
+```
+
+Then publish the updated `admin.html`, `admin.js`, and `index.html`. The migration `202611270001_service_cancellations.sql` must be applied before the updated admin page is published. No live subscriptions need to be cancelled during deployment.
+
+If Stripe cancellation succeeds but database finalization fails, the admin action reports that billing stopped and asks you to retry. Repeating the action recognizes the already cancelled subscription and finishes saving history without cancelling again or replacing the original history. A changed or ambiguous Stripe mapping requires syncing/review before cancellation.
+
+Validation:
+
+```bash
+npx --yes deno test --allow-env supabase/functions/_shared/*_test.ts
+npx --yes deno check supabase/functions/admin-cancel-service/index.ts
+```
+
+In a test environment, submit a customer cancellation request with a note, cancel from an admin account, verify Stripe reports `canceled`, verify the Previous customer filter and both reasons in history, and verify the request is completed. Also check a cancellation without a customer request and that a non-admin cannot invoke the action or write cancellation history.

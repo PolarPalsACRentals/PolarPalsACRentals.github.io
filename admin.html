@@ -97,22 +97,23 @@
                 <h2 id="customers-title">Accounts</h2>
               </div>
             </div>
+            <p>Stripe billing reflects the subscription in Stripe. Service stage tracks your installation and equipment work separately; update it manually. Use Cancel service to stop Stripe billing; changing the service stage alone does not cancel billing. “Not scheduled” does not mean the customer has not paid.</p>
             <div class="admin-filters">
               <label>
                 Search
                 <input id="customerSearch" placeholder="Name, email, phone, address" />
               </label>
               <label>
-                Status
+                Service stage
                 <select id="statusFilter">
                   <option value="">All statuses</option>
-                  <option value="lead">Lead</option>
+                  <option value="lead">Not scheduled</option>
                   <option value="active">Active</option>
                   <option value="install_scheduled">Install scheduled</option>
                   <option value="installed">Installed</option>
                   <option value="cancellation_requested">Cancellation requested</option>
                   <option value="service_ending">Service ending</option>
-                  <option value="ended">Ended</option>
+                  <option value="ended">Previous customer</option>
                   <option value="paused">Paused</option>
                   <option value="issue">Issue</option>
                 </select>
@@ -124,8 +125,8 @@
                   <tr>
                     <th>Customer</th>
                     <th>Units</th>
-                    <th>Subscription</th>
-                    <th>Service</th>
+                    <th>Stripe billing</th>
+                    <th>Service stage</th>
                   </tr>
                 </thead>
                 <tbody id="customersTableBody"></tbody>
@@ -140,6 +141,7 @@
                 <h2 id="detail-title">Customer</h2>
               </div>
               <div class="detail-actions">
+                <button id="syncSubscriptionButton" class="ghost-button" type="button">Sync from Stripe</button>
                 <button id="remapCustomerButton" class="ghost-button" type="button">Remap pin</button>
                 <button id="openIdentityButton" class="ghost-button" type="button">ID</button>
               </div>
@@ -165,18 +167,27 @@
                 </label>
                 <label>
                   A/C units
-                  <select id="adminUnitQuantity"></select>
+                  <select id="adminUnitQuantity">
+                    <option value="1">1 A/C unit</option>
+                    <option value="2">2 A/C units</option>
+                    <option value="3">3 A/C units</option>
+                    <option value="4">4 A/C units</option>
+                    <option value="5">5 A/C units</option>
+                    <option value="6">6 A/C units</option>
+                    <option value="7">7 A/C units</option>
+                    <option value="8">8 A/C units</option>
+                  </select>
                 </label>
                 <label>
-                  Service status
+                  Service stage (manual)
                   <select id="adminServiceStatus">
-                    <option value="lead">Lead</option>
+                    <option value="lead">Not scheduled</option>
                     <option value="active">Active</option>
                     <option value="install_scheduled">Install scheduled</option>
                     <option value="installed">Installed</option>
                     <option value="cancellation_requested">Cancellation requested</option>
                     <option value="service_ending">Service ending</option>
-                    <option value="ended">Ended</option>
+                    <option value="ended">Previous customer</option>
                     <option value="paused">Paused</option>
                     <option value="issue">Issue</option>
                   </select>
@@ -211,6 +222,16 @@
                 <textarea id="adminNotes" rows="5"></textarea>
               </label>
               <button class="button" type="submit">Save customer</button>
+            </form>
+            <form id="adminCancelServiceForm" class="mini-form" hidden>
+              <h3>Cancel service</h3>
+              <p>Ends service and the monthly Stripe subscription immediately. No automatic refund or final prorated invoice is created. The customer and cancellation history stay saved.</p>
+              <p id="customerCancellationReason"></p>
+              <label>
+                Admin cancellation reason (optional)
+                <textarea id="adminCancellationReason" rows="3" maxlength="5000" placeholder="If blank, the customer's request reason is saved"></textarea>
+              </label>
+              <button class="button button-secondary" type="submit">Cancel service and stop monthly billing</button>
             </form>
           </aside>
         </section>

@@ -31,6 +31,7 @@ const state = {
   isAdmin: false,
   customers: [],
   requests: [],
+  cancellations: [],
   selectedCustomerId: null,
   map: null,
   markers: []
@@ -68,8 +69,12 @@ const elements = {
   serviceStatus: $("#adminServiceStatus"),
   adminNotes: $("#adminNotes"),
   openIdentityButton: $("#openIdentityButton"),
+  syncSubscriptionButton: $("#syncSubscriptionButton"),
   remapCustomerButton: $("#remapCustomerButton"),
   requestsList: $("#requestsList"),
+  cancelServiceForm: $("#adminCancelServiceForm"),
+  cancellationReason: $("#adminCancellationReason"),
+  customerCancellationReason: $("#customerCancellationReason"),
   geocodeButton: $("#geocodeButton"),
   mapStatus: $("#mapStatus"),
   toast: $("#adminToast")
@@ -101,6 +106,17 @@ function requireSupabase() {
 
 function formatStatus(status) {
   return String(status || "unknown").replace(/_/g, " ");
+}
+
+function billingStatus(customer) {
+  if (!customer.subscription_status) return "Not synced — use Sync from Stripe";
+  if (customer.subscription_status === "not_started") return "No rental subscription found";
+  return formatStatus(customer.subscription_status);
+}
+
+function serviceStage(status) {
+  if (status === "ended") return "Previous customer";
+  return !status || status === "lead" ? "Not scheduled" : formatStatus(status);
 }
 
 function escapeHtml(value) {
@@ -257,8 +273,8 @@ function renderCustomers() {
             <small>${escapeHtml(fullAddress(customer) || "No address")}</small>
           </td>
           <td>${escapeHtml(customer.unit_quantity || 1)}</td>
-          <td><span class="status-chip">${escapeHtml(formatStatus(customer.subscription_status || "not started"))}</span></td>
-          <td><span class="status-chip service">${escapeHtml(formatStatus(customer.service_status))}</span></td>
+          <td><span class="status-chip">${escapeHtml(billingStatus(customer))}</span></td>
+          <td><span class="status-chip service">${escapeHtml(serviceStage(customer.service_status))}</span></td>
         </tr>
       `;
     })
@@ -272,6 +288,7 @@ function renderSelectedCustomer() {
     elements.detailTitle.textContent = "Customer";
     elements.customerDetail.textContent = "Select a customer.";
     elements.customerForm.hidden = true;
+    elements.cancelServiceForm.hidden = true;
     elements.openIdentityButton.disabled = true;
     elements.remapCustomerButton.disabled = true;
     return;
@@ -294,6 +311,14 @@ function renderSelectedCustomer() {
   elements.serviceStatus.value = customer.service_status || "lead";
   elements.adminNotes.value = customer.admin_notes || "";
   elements.customerForm.hidden = false;
+  elements.cancelServiceForm.hidden = !customer.stripe_subscription_id ||
+    state.cancellations.some((entry) => entry.stripe_subscription_id === customer.stripe_subscription_id);
+  elements.cancellationReason.value = "";
+  const request = state.requests.find((entry) => entry.user_id === customer.id && ["pending", "reviewed", "approved"].includes(entry.status));
+  elements.customerCancellationReason.textContent = request
+    ? `Customer's request reason: ${request.reason || "No reason provided."}${request.preferred_end_date ? ` Requested end date: ${request.preferred_end_date}.` : ""}`
+    : "No open customer cancellation request. You can still cancel service here.";
+  const history = state.cancellations.filter((entry) => entry.user_id === customer.id);
   const mapPin = hasCoordinates(customer)
     ? `${formatCoordinates(customer)} (${formatGeocodePrecision(customer.geocode_precision)})`
     : hasAddress(customer)
@@ -307,9 +332,13 @@ function renderSelectedCustomer() {
       <div><dt>Address</dt><dd>${escapeHtml(fullAddress(customer) || "Not saved")}</dd></div>
       <div><dt>Map pin</dt><dd>${escapeHtml(mapPin)}</dd></div>
       <div><dt>Units</dt><dd>${escapeHtml(customer.unit_quantity || 1)}</dd></div>
-      <div><dt>Subscription</dt><dd>${escapeHtml(formatStatus(customer.subscription_status || "not started"))}</dd></div>
-      <div><dt>Renewal date</dt><dd>${escapeHtml(formatDate(customer.current_period_end))}</dd></div>
+      <div><dt>Stripe billing (synced)</dt><dd>${escapeHtml(billingStatus(customer))}</dd></div>
+      <div><dt>${customer.subscription_status === "canceled" ? "Billing ended" : "Renewal date"}</dt><dd>${escapeHtml(formatDate(customer.subscription_status === "canceled" ? history.find((entry) => entry.stripe_subscription_id === customer.stripe_subscription_id)?.ended_at || customer.current_period_end : customer.current_period_end))}</dd></div>
     </dl>
+    ${history.length ? `<h3>Cancellation history</h3>${history.map((entry) => `
+      <p><strong>${escapeHtml(formatDate(entry.ended_at))}</strong>: ${escapeHtml(entry.reason || "No reason provided.")}</p>
+      ${entry.customer_reason && entry.customer_reason !== entry.reason ? `<p>Customer's note: ${escapeHtml(entry.customer_reason)}</p>` : ""}
+    `).join("")}` : ""}
   `;
 }
 
@@ -345,6 +374,7 @@ function renderRequests() {
             Admin notes
             <textarea class="request-notes" rows="2">${escapeHtml(request.admin_notes || "")}</textarea>
           </label>
+          <p>Saving a request status does not stop Stripe billing. Select the customer and use Cancel service to end billing.</p>
           <button class="button button-secondary request-save-button" type="button">Save request</button>
         </article>
       `;
@@ -481,6 +511,12 @@ async function loadRequests() {
   state.requests = data || [];
 }
 
+async function loadCancellations() {
+  const { data, error } = await supabase.from("service_cancellations").select("*").order("ended_at", { ascending: false });
+  if (error) throw error;
+  state.cancellations = data || [];
+}
+
 async function loadAdminData() {
   if (!requireSupabase()) return;
   await checkAdminAccess();
@@ -493,6 +529,7 @@ async function loadAdminData() {
 
   await loadCustomers();
   await loadRequests();
+  await loadCancellations();
   renderAll();
 }
 
@@ -526,6 +563,7 @@ async function signOut() {
     state.isAdmin = false;
     state.customers = [];
     state.requests = [];
+    state.cancellations = [];
     state.selectedCustomerId = null;
     renderAll();
   } catch (error) {
@@ -649,6 +687,61 @@ async function remapSelectedCustomer() {
   });
 }
 
+async function syncSelectedSubscription() {
+  const customer = selectedCustomer();
+  if (!customer || !requireSupabase()) return;
+  setBusy(true);
+  try {
+    const { error } = await supabase.functions.invoke("admin-sync-subscription", {
+      body: { customerId: customer.id }
+    });
+    if (error) {
+      let message = "Unable to sync billing. Please try again.";
+      try {
+        const details = await error.context?.json();
+        if (typeof details?.error === "string") message = details.error;
+      } catch { /* Network errors may not have JSON. */ }
+      throw new Error(message);
+    }
+    await loadCustomers();
+    renderAll();
+    showToast("Billing refreshed from Stripe. Service stage was not changed.", "success");
+  } catch (error) {
+    showToast(error.message, "error");
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function cancelSelectedService(event) {
+  event.preventDefault();
+  const customer = selectedCustomer();
+  if (!customer?.stripe_subscription_id || !requireSupabase()) return;
+  const reason = elements.cancellationReason.value.trim() || null;
+  if (!window.confirm(`Cancel service for ${customer.full_name || customer.email}? This immediately stops the monthly Stripe subscription, ends service, and saves them as a previous customer. No automatic refund is issued.`)) return;
+  setBusy(true);
+  try {
+    const { error } = await supabase.functions.invoke("admin-cancel-service", {
+      body: { customerId: customer.id, subscriptionId: customer.stripe_subscription_id, reason }
+    });
+    if (error) {
+      let message = "Unable to confirm cancellation. Refresh and retry; do not assume billing has stopped.";
+      try {
+        const details = await error.context?.json();
+        if (typeof details?.error === "string") message = details.error;
+      } catch { /* Network errors may not have JSON. */ }
+      throw new Error(message);
+    }
+    await Promise.all([loadCustomers(), loadRequests(), loadCancellations()]);
+    renderAll();
+    showToast("Monthly billing stopped. Previous customer and cancellation history saved.", "success");
+  } catch (error) {
+    showToast(error.message, "error");
+  } finally {
+    setBusy(false);
+  }
+}
+
 function bindEvents() {
   elements.signInForm.addEventListener("submit", signIn);
   elements.signOutButton.addEventListener("click", signOut);
@@ -666,7 +759,9 @@ function bindEvents() {
   elements.customerSearch.addEventListener("input", renderCustomers);
   elements.statusFilter.addEventListener("change", renderCustomers);
   elements.customerForm.addEventListener("submit", saveSelectedCustomer);
+  elements.cancelServiceForm.addEventListener("submit", cancelSelectedService);
   elements.openIdentityButton.addEventListener("click", openIdentityDocument);
+  elements.syncSubscriptionButton.addEventListener("click", syncSelectedSubscription);
   elements.remapCustomerButton.addEventListener("click", remapSelectedCustomer);
   elements.geocodeButton.addEventListener("click", geocodeCustomers);
   window.addEventListener("resize", invalidateMapSoon);
