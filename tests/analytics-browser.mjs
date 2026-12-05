@@ -37,7 +37,7 @@ try{
    };
    const chain={select(){return chain;},eq(k,v){filters.push([k,v]);return chain;},order(){return chain;},async range(a,b){const result=execute();return{...result,data:result.data.slice(a,b+1)};},update(v){mutation='update';payload=v;return chain;},insert(v){mutation='insert';payload=v;return chain;},async single(){const r=execute();return mutation?r:{data:r.data[0],error:null};},then(resolve,reject){return Promise.resolve(execute()).then(resolve,reject);}};return chain;
   },functions:{async invoke(name,{body}){
-   if(name==='admin-estimate-trip')return{data:{totalMiles:22,source:'geoapify',origin:'100 Main St, Richmond VA',matchedOrigin:'100 Main St, Richmond VA',matchedDestination:'200 Main St, Richmond VA'},error:null};
+   if(name==='admin-estimate-trip')return{data:{totalMiles:22,source:'geoapify',requiresAddressConfirmation:true,origin:'100 Main St, Richmond VA',matchedOrigin:'100 Main St, Richmond VA',matchedDestination:'200 Main St, Richmond VA'},error:null};
    return{data:{done:true,processed:1},error:null};
   }}};
   window.analytics=initAnalytics(db,{toast:(...args)=>window.toasts.push(args)});
@@ -59,6 +59,7 @@ try{
  await page.locator('#analyticsOperationsForm button[type=reset]').click();await page.waitForTimeout(50);
  await page.locator('#analyticsOperationsForm [name=customer_id]').selectOption('c1');
  if(!((await page.locator('#analyticsOperationsForm [name=destination_address]').inputValue()).includes('23220')))throw Error('Customer address not populated');
+ page.once('dialog',dialog=>dialog.accept());
  await page.locator('#analyticsRoute').click();
  await page.waitForFunction(()=>document.querySelector('#analyticsOperationsForm [name=distance_miles]').value==='22');
  if(!((await page.locator('#analyticsTripEstimate').textContent()).includes('$2.86')))throw Error('Fuel estimate incorrect');

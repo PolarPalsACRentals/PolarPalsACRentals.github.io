@@ -1,4 +1,4 @@
-import { initAnalytics } from "./analytics-admin.js?v=20261205b";
+import { initAnalytics } from "./analytics-admin.js?v=20261205c";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const defaultConfig = {

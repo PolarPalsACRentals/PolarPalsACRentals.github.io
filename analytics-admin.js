@@ -28,7 +28,8 @@ export function initAnalytics(db, { toast }) {
     <div class="analytics-columns"><div class="work-panel"><h3>Subscription retention</h3><div id="analyticsRetention"></div><p class="dashboard-note">Completed subscription lengths are observed history. Active subscriptions are still ongoing and are censored in survival estimates. A median that has not been reached is not a predicted cancellation date.</p></div><div class="work-panel"><h3>Expense breakdown and cancellation reasons</h3><div id="analyticsBreakdown"></div><div id="analyticsReasons"></div></div></div>
     <details class="work-panel" open><summary>Headquarters, vehicle and forecast settings</summary>
       <form id="analyticsSettingsForm" class="analytics-form">
-        ${text('headquarters_address','Headquarters address','required maxlength="1000" class="span-two" placeholder="Street, city, state and ZIP"')}
+        ${text('headquarters_address','Headquarters address','required maxlength="1000" class="span-two" placeholder="100 Main St, Richmond, VA 23220"')}
+        <p class="span-two dashboard-note">Address format: <strong>street number and street, city, state ZIP</strong>. Example: 100 Main St, Richmond, VA 23220. A rural address may be matched to its county instead of its mailing city; you can review an exact street-address match before using it.</p>
         ${text('vehicle_name','Company vehicle','maxlength="200"')}
         ${num('average_mpg','Average MPG','required min="0.1" max="300" step="0.001"')}
         ${num('fuel_price_per_gallon','Fuel price per US gallon ($)','required max="100" step="0.001"')}
@@ -150,7 +151,7 @@ export function initAnalytics(db, { toast }) {
   function estimate() {
     const f = forms.service_operations;
     try {
-      if (!val(f,'distance_miles') || !val(f,'average_mpg') || val(f,'fuel_price_per_gallon') === '') return;
+      if (val(f,'distance_miles') === '' || !val(f,'average_mpg') || val(f,'fuel_price_per_gallon') === '') { $('#analyticsTripEstimate').textContent = 'Enter total miles, MPG, and fuel price to estimate this operation.'; return; }
       const snapshot = Object.fromEntries(new FormData(f));
       for (const k of ['actual_fuel_cost_cents','labor_cost_cents','supplies_cost_cents','tolls_cost_cents']) snapshot[k] = cents(snapshot[k], k === 'actual_fuel_cost_cents');
       const cost = operationCost(snapshot);
@@ -293,11 +294,16 @@ export function initAnalytics(db, { toast }) {
     } catch (error) { fail(error); }
   });
   forms.service_operations.addEventListener('input',estimate);
-  for (const name of ['origin_address','destination_address','round_trip','distance_miles']) field(forms.service_operations,name).addEventListener('input',() => set(forms.service_operations,'mileage_source','manual'));
+  function invalidateRoute() {
+    if (val(forms.service_operations,'mileage_source') !== 'manual') set(forms.service_operations,'distance_miles','');
+    set(forms.service_operations,'mileage_source','manual'); estimate();
+  }
+  for (const name of ['origin_address','destination_address','round_trip']) field(forms.service_operations,name).addEventListener('input',invalidateRoute);
+  field(forms.service_operations,'distance_miles').addEventListener('input',() => set(forms.service_operations,'mileage_source','manual'));
   field(forms.service_operations,'customer_id').addEventListener('change',() => {
     const customer=customers.find((c) => c.id===val(forms.service_operations,'customer_id'));
     if (customer) set(forms.service_operations,'destination_address',[customer.address_line1,customer.address_line2,customer.city,customer.region,customer.postal_code].filter(Boolean).join(', '));
-    set(forms.service_operations,'mileage_source','manual');
+    invalidateRoute();
   });
   $('#analyticsRoute').addEventListener('click',async (event) => {
     event.currentTarget.disabled=true;
@@ -305,9 +311,10 @@ export function initAnalytics(db, { toast }) {
     try {
       const form=forms.service_operations;
       if (val(form,'origin_address').trim()!==data.settings.headquarters_address.trim()) throw new Error('Address lookup starts at the saved headquarters. Save a new headquarters, or enter manual mileage for a different origin.');
-      const destination=val(form,'destination_address'), roundTrip=val(form,'round_trip')==='true';
+      const origin=val(form,'origin_address'), destination=val(form,'destination_address'), roundTrip=val(form,'round_trip')==='true';
       const result=await invoke('admin-estimate-trip',{destination,roundTrip});
-      if (val(form,'destination_address')!==destination || (val(form,'round_trip')==='true')!==roundTrip) throw new Error('Destination changed during lookup. Calculate the route again.');
+      if (result.requiresAddressConfirmation && !window.confirm(`The map provider found matching house numbers, streets and ZIPs, but has lower confidence in the address labels. Confirm these locations before using the distance:\n\nHeadquarters: ${result.matchedOrigin}\nDestination: ${result.matchedDestination}\n\nUse these matched locations?`)) return;
+      if (val(form,'origin_address')!==origin || val(form,'destination_address')!==destination || (val(form,'round_trip')==='true')!==roundTrip) throw new Error('Destination changed during lookup. Calculate the route again.');
       set(form,'distance_miles',result.totalMiles); set(form,'origin_address',result.origin); set(form,'mileage_source',result.source); estimate();
       if (result.matchedOrigin && result.matchedDestination) $('#analyticsTripEstimate').textContent += ` Matched addresses: ${result.matchedOrigin} → ${result.matchedDestination}.`;
       toast(`Total driving miles calculated with ${result.source === 'geoapify' ? 'Geoapify' : 'Google Maps'}.`,'success');

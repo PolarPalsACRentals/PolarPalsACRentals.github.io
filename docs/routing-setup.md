@@ -27,7 +27,7 @@ The server uses Geoapify when this key is present, otherwise Google Routes when 
 
 Each Geoapify estimate geocodes two US street addresses and computes a driving route. A round trip has three waypoints: headquarters, destination, headquarters. For a route under 500 km, the current pricing formula uses approximately four credits for a round-trip estimate: two geocodes plus two route legs. Longer routes and repeated lookups can consume more. Review [credit calculations](https://www.geoapify.com/pricing-details/) and project usage rather than assuming an unlimited free service.
 
-The form displays matched addresses and the total driving distance. City, postcode or street-only matches and low-confidence address matches are rejected so they do not silently become job cost estimates. Check the addresses and distance before saving an operation. Attribution appears beside the operation estimator.
+The form displays matched addresses and the total driving distance. City, postcode and street-only matches are rejected. A lower-confidence building match can be used only when the house number, normalized street and ZIP agree exactly, and the admin explicitly confirms the matched addresses. This supports rural mailing cities that differ from county labels without silently routing to another house. Check the addresses and distance before saving an operation. Attribution appears beside the operation estimator.
 
 ## Google Routes alternative
 
