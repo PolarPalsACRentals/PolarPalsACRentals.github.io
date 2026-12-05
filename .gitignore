@@ -1,0 +1,8 @@
+.DS_Store
+.env
+.env.*
+.supabase/
+supabase/.temp/
+node_modules/
+
+test-results/

@@ -1,3 +1,4 @@
+import { initAnalytics } from "./analytics-admin.js?v=20261205";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const defaultConfig = {
@@ -79,6 +80,8 @@ const elements = {
   mapStatus: $("#mapStatus"),
   toast: $("#adminToast")
 };
+
+const analytics = initAnalytics(supabase, { toast: showToast });
 
 function showToast(message, tone = "info") {
   elements.toast.textContent = message;
@@ -531,6 +534,7 @@ async function loadAdminData() {
   await loadRequests();
   await loadCancellations();
   renderAll();
+  await analytics.load(state.customers);
 }
 
 async function signIn(event) {
@@ -559,6 +563,7 @@ async function signOut() {
   setBusy(true);
   try {
     await supabase.auth.signOut();
+    analytics.reset();
     state.session = null;
     state.isAdmin = false;
     state.customers = [];

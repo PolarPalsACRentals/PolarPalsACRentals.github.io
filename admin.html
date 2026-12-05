@@ -15,11 +15,12 @@
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     />
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="analytics.css?v=20261205" />
     <script src="config.js"></script>
     <script
       src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     ></script>
-    <script type="module" src="admin.js"></script>
+    <script type="module" src="admin.js?v=20261205"></script>
   </head>
   <body>
     <header class="site-header">
@@ -28,6 +29,7 @@
         <span>Polar Pals Admin</span>
       </a>
       <nav class="top-nav" aria-label="Admin navigation">
+        <a href="#businessAnalytics">Analytics</a>
         <a href="#customers">Customers</a>
         <a href="#requests">Requests</a>
         <a href="#map">Map</a>
@@ -88,6 +90,8 @@
           </div>
           <button id="refreshAdminButton" class="button button-secondary" type="button">Refresh</button>
         </div>
+
+        <section id="businessAnalytics" class="analytics-section" aria-label="Business analytics"></section>
 
         <section class="admin-layout" id="customers" aria-labelledby="customers-title">
           <div class="work-panel admin-list-panel">

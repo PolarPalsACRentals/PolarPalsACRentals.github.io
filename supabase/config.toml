@@ -17,3 +17,9 @@ verify_jwt = false
 
 [functions.admin-cancel-service]
 verify_jwt = false
+
+[functions.admin-sync-analytics]
+verify_jwt = false
+
+[functions.admin-estimate-trip]
+verify_jwt = false

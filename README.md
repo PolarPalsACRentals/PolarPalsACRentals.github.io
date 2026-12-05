@@ -514,3 +514,47 @@ npx --yes deno check supabase/functions/admin-cancel-service/index.ts
 ```
 
 In a test environment, submit a customer cancellation request with a note, cancel from an admin account, verify Stripe reports `canceled`, verify the Previous customer filter and both reasons in history, and verify the request is completed. Also check a cancellation without a customer request and that a non-admin cannot invoke the action or write cancellation history.
+
+## Business analytics and operations
+
+The admin Analytics section includes saved headquarters/vehicle/fuel settings, A/C inventory and purchase costs, planned/completed operations, a cash and financing ledger, debt balances, revenue/expense charts, cost-recovery forecasts, subscription retention, and ledger CSV export. It uses USD and America/New_York business dates. No customer-facing signup or billing flow changes are required.
+
+Read [the feature proposal and reporting definitions](docs/analytics-feature-proposal.md) and [Google Routes setup](docs/google-routes-setup.md).
+
+### Data entry and reporting
+
+Save headquarters, MPG, current fuel price and monthly forecast assumptions first. Add existing inventory at its original purchase dates/costs and enter other historical expenses. Unit purchases and completed operation costs automatically enter the report once; do not duplicate them in the manual ledger. Planned operations are estimates and do not enter actual totals. Fuel remains marked estimated until an actual cost is entered.
+
+Use **Sync Stripe history** to import linked customers' captured payments, successful refunds, processing fees and complete rental subscription history. The import processes one page at a time, can be stopped/resumed, and upserts stable Stripe IDs. Sync again before relying on a current report; this release does not change the existing Stripe webhook or schedule background imports. Review customer coverage and warnings. Test-mode data is excluded. Stripe disputes, tax remittances, cash sales and non-Stripe costs require manual entries.
+
+The revenue and expense range filter controls the cash totals, chart, expense categories, reasons and CSV. Lifetime cost recovery, current debt balances, recurring revenue and retention describe lifetime/current business state, independently of the cash date filter. “Cash profit” includes equipment purchases and estimated fuel. It does not include funding or loan principal and is not a taxable-income, depreciation or bank balance calculation. Forecasts use configured monthly costs and active base subscription prices before discounts, honoring known scheduled cancellations but assuming no additional churn, growth, inflation or taxes. Historical completeness and the forecast assumptions directly affect the result.
+
+Debt balances are manually verified snapshots. Recording a debt does not create cash or expense entries. Enter principal payments in financing, interest in expenses, and update the remaining balance separately. Current inventory assignments do not change customer subscription quantities or service stage.
+
+### Deploy analytics
+
+Apply `supabase/migrations/202612050001_business_analytics.sql` through the linked-project migration workflow or the Supabase SQL editor before publishing the frontend. Do not replay older applied migrations. Deploy only these new functions:
+
+```bash
+supabase functions deploy admin-sync-analytics --project-ref YOUR_PROJECT_REF --use-api
+supabase functions deploy admin-estimate-trip --project-ref YOUR_PROJECT_REF --use-api
+```
+
+Publish `admin.html`, `admin.js`, `analytics-admin.js`, `analytics-core.js`, and `analytics.css` together. Backend source and tests should be committed as well. Business tables enforce admin-only RLS. Imported Stripe facts are only writable by the server. All Edge Functions independently authenticate the caller and verify `admin_users`.
+
+Google distance lookup requires a server `GOOGLE_MAPS_API_KEY` with Routes API enabled and billing configured. It uses the saved headquarters and a customer/supplier address. The key is never shipped to the browser. Round trips request both driving directions; manual mileage supports routes from another origin or cases when the API is unavailable. No straight-line estimate is substituted.
+
+### Analytics validation
+
+The website stays static and needs no Node build. Development checks use Node 20+ and Deno via npx:
+
+```bash
+npm install
+npm test
+npm run test:sql
+npx playwright install chromium
+npm run test:browser
+npx --yes deno check supabase/functions/admin-sync-analytics/index.ts supabase/functions/admin-estimate-trip/index.ts
+```
+
+The SQL check runs a local PostgreSQL-compatible test database and verifies RLS, constraints, server-only Stripe writes and preserved trip snapshots. Browser checks use mocked business/Stripe/Google data; they save no real business records and issue no paid map requests. They cover edits, form resets, cost calculations, customer addresses, route results, CSV, sync controls and responsive layout. `PLAYWRIGHT_CHROMIUM_EXECUTABLE` can select an already installed compatible browser. Screenshots are written to ignored `test-results/`.

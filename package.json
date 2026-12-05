@@ -1,0 +1,15 @@
+{
+  "name": "polar-pals-admin-checks",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "npx --yes deno test --allow-env analytics-core_test.ts supabase/functions/_shared/",
+    "test:sql": "node tests/analytics-sql.mjs",
+    "test:browser": "node tests/analytics-browser.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.1",
+    "playwright": "1.65.2"
+  }
+}
