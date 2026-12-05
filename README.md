@@ -558,3 +558,9 @@ npx --yes deno check supabase/functions/admin-sync-analytics/index.ts supabase/f
 ```
 
 The SQL check runs a local PostgreSQL-compatible test database and verifies RLS, constraints, server-only Stripe writes and preserved trip snapshots. Browser checks use mocked business/Stripe/Google data; they save no real business records and issue no paid map requests. They cover edits, form resets, cost calculations, customer addresses, route results, CSV, sync controls and responsive layout. `PLAYWRIGHT_CHROMIUM_EXECUTABLE` can select an already installed compatible browser. Screenshots are written to ignored `test-results/`.
+
+### Multiple inventory units on one operation
+
+A trip can link any number of registered inventory units. In Trips and service operations, check each asset under **Related inventory units**, then save. The trip list shows all linked asset tags, and editing restores the selection. No selection is also allowed for general trips. Unit purchase costs stay in the inventory register; selecting several units does not multiply the trip mileage, fuel or other operation costs.
+
+Apply `202612050003_operation_inventory_units.sql` before publishing this frontend update. The migration backfills existing single-unit links into the admin-only `service_operation_units` relation. The `save_service_operation` RPC saves the operation and its complete unit selection in one transaction, rejects missing inventory references, and enforces admin access. The older `inventory_unit_id` column remains a first-unit compatibility mirror. Inventory or operation deletion removes the corresponding links without duplicating or deleting another operation's costs.

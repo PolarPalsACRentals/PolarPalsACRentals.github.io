@@ -14,6 +14,11 @@ create function public.set_updated_at() returns trigger language plpgsql as $$be
 insert into auth.users values('${admin}'),('${customer}');insert into public.customer_profiles values('${customer}');insert into public.admin_users values('${admin}');`);
 await db.exec(fs.readFileSync(fileURLToPath(new URL('../supabase/migrations/202612050001_business_analytics.sql',import.meta.url)),'utf8'));
 await db.exec(fs.readFileSync(fileURLToPath(new URL('../supabase/migrations/202612050002_alternative_trip_routing.sql',import.meta.url)),'utf8'));
+const unit1='00000000-0000-0000-0000-000000000003',unit2='00000000-0000-0000-0000-000000000004',legacyOperation='00000000-0000-0000-0000-000000000005';
+await db.exec(`insert into public.inventory_units(id,asset_tag,purchased_on,purchase_price_cents) values ('${unit1}','AC-001',current_date,10000),('${unit2}','AC-002',current_date,12000);
+insert into public.service_operations(id,operation_type,performed_on,inventory_unit_id,origin_address,destination_address,distance_miles,average_mpg,fuel_price_per_gallon) values('${legacyOperation}','installation',current_date,'${unit1}','HQ','Customer',100,25,3.25);`);
+await db.exec(fs.readFileSync(fileURLToPath(new URL('../supabase/migrations/202612050003_operation_inventory_units.sql',import.meta.url)),'utf8'));
+if((await db.query('select * from public.service_operation_units')).rows.length!==1)throw Error('Legacy link was not backfilled');
 await db.exec(`grant usage on schema public,auth to anon,authenticated,service_role;grant select,insert,update,delete on all tables in schema public to anon,authenticated,service_role;`);
 function assert(v,msg){if(!v)throw Error(msg);}
 async function rejected(sql){let failed=false;try{await db.exec(sql);}catch{failed=true;}assert(failed,'Expected failure: '+sql);}
@@ -30,11 +35,27 @@ await db.exec("update public.business_settings set average_mpg=40,fuel_price_per
 const snapshot=(await db.query('select average_mpg,fuel_price_per_gallon from public.service_operations')).rows[0];
 assert(Number(snapshot.average_mpg)===25&&Number(snapshot.fuel_price_per_gallon)===3.25,'Settings rewrote a trip snapshot');
 await rejected(`insert into public.analytics_financial_events(source_id,user_id,occurred_at,event_type,amount_cents,currency,livemode,stripe_object_id) values('fake','${customer}',now(),'payment',10000,'usd',true,'fake')`);
+const operation={operation_type:'installation',status:'completed',performed_on:'2026-01-01',origin_address:'HQ',destination_address:'Customer',distance_miles:30,round_trip:true,mileage_source:'manual',average_mpg:25,fuel_price_per_gallon:3.25,labor_cost_cents:0,supplies_cost_cents:0,tolls_cost_cents:0};
+const save=async(op,ids)=>(await db.query('select public.save_service_operation($1::jsonb,$2::uuid[]) as id',[JSON.stringify(op),ids])).rows[0].id;
+const operationId=await save(operation,[unit1,unit2,unit1]);
+assert((await db.query('select * from public.service_operation_units where operation_id=$1',[operationId])).rows.length===2,'Multi-unit save duplicated or lost a unit');
+const before=Number((await db.query('select count(*) as n from public.service_operations')).rows[0].n);
+let bad=false;try{await save({...operation,id:operationId,distance_miles:999},['00000000-0000-0000-0000-000000000099']);}catch{bad=true;}assert(bad,'Invalid unit was accepted');
+assert(Number((await db.query('select distance_miles from public.service_operations where id=$1',[operationId])).rows[0].distance_miles)===30,'Failed save partially changed operation');
+assert((await db.query('select * from public.service_operation_units where operation_id=$1',[operationId])).rows.length===2,'Failed save partially changed links');
+await save({...operation,id:operationId},[unit2]);
+assert((await db.query('select inventory_unit_id from public.service_operation_units where operation_id=$1',[operationId])).rows[0].inventory_unit_id===unit2,'Unit deselection was not saved');
+await save({...operation,id:operationId},[]);
+assert((await db.query('select * from public.service_operation_units where operation_id=$1',[operationId])).rows.length===0,'Empty unit selection was not saved');
+assert((await db.query('select inventory_unit_id from public.service_operations where id=$1',[operationId])).rows[0].inventory_unit_id===null,'Legacy unit mirror was not cleared');
+assert(Number((await db.query('select count(*) as n from public.service_operations')).rows[0].n)===before,'Editing units duplicated the operation');
 await db.exec(`reset role;insert into public.analytics_financial_events(source_id,user_id,occurred_at,event_type,amount_cents,currency,livemode,stripe_object_id) values('real','${customer}',now(),'payment',10000,'usd',true,'ch1');`);
 await rejected(`insert into public.analytics_financial_events(source_id,user_id,occurred_at,event_type,amount_cents,currency,livemode,stripe_object_id) values('real','${customer}',now(),'payment',10000,'usd',true,'ch1')`);
 await db.exec(`set role authenticated;select set_config('request.jwt.claim.sub','${customer}',false)`);
 assert((await db.query('select * from public.analytics_financial_events')).rows.length===0,'Customer read financial history');
+let forbidden=false;try{await save(operation,[unit1]);}catch{forbidden=true;}assert(forbidden,'Non-admin could save an operation through RPC');
+assert((await db.query('select * from public.service_operation_units')).rows.length===0,'Customer read unit links');
 await db.exec(`set role anon;select set_config('request.jwt.claim.sub','',false)`);
-for(const table of ['business_settings','inventory_units','service_operations','business_entries','business_debts','analytics_financial_events','analytics_subscriptions','analytics_sync_state'])assert((await db.query('select * from public.'+table)).rows.length===0,'Anonymous read '+table);
+for(const table of ['business_settings','inventory_units','service_operations','business_entries','business_debts','analytics_financial_events','analytics_subscriptions','analytics_sync_state','service_operation_units'])assert((await db.query('select * from public.'+table)).rows.length===0,'Anonymous read '+table);
 console.log('SQL migration and RLS checks passed: admin/customer/anonymous access, server-only Stripe writes, constraints, idempotency key, historical fuel snapshots.');
 await db.close();

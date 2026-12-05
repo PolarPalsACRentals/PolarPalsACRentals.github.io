@@ -57,7 +57,7 @@ export function initAnalytics(db, { toast }) {
         ${select('operation_type','Operation',[['purchase','Purchase pickup'],['installation','Install'],['maintenance','Maintenance'],['replacement','Replace'],['retrieval','Retrieve']])}
         ${select('status','Status',[['planned','Planned'],['completed','Completed'],['cancelled','Cancelled']])}
         ${text('performed_on','Operation date','type="date" required')}
-        ${select('customer_id','Customer destination',[['','Store or other address']])}${select('inventory_unit_id','Related inventory unit',[['','No unit']])}
+        ${select('customer_id','Customer destination',[['','Store or other address']])}<fieldset class="operation-unit-picker span-two"><legend>Related inventory units</legend><p>Select every unit handled on this trip. Mileage and trip costs are counted once.</p><div id="analyticsOperationUnits"></div><output id="analyticsUnitCount" aria-live="polite">0 units selected</output></fieldset>
         ${text('origin_address','Origin address','required maxlength="1000"')}<button class="ghost-button" id="analyticsUseHeadquarters" type="button">Use saved headquarters</button>${text('destination_address','Destination address','required maxlength="1000"')}
         <label>Trip type<select name="round_trip"><option value="true">Round trip</option><option value="false">One way</option></select></label>
         <button class="button button-secondary" id="analyticsRoute" type="button">Calculate miles from addresses</button>
@@ -125,6 +125,11 @@ export function initAnalytics(db, { toast }) {
     for (const [key, value] of Object.entries(record)) {
       if (field(form, key)) set(form, key, key.endsWith('_cents') && value != null ? (Number(value) / 100).toFixed(2) : value);
     }
+    if (form === forms.service_operations) {
+      const selected = new Set(operationUnitIds(record));
+      for (const checkbox of form.querySelectorAll('[name="inventory_unit_ids"]')) checkbox.checked = selected.has(checkbox.value);
+      updateUnitCount();
+    }
     form.closest('details').open = true;
     form.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     estimate();
@@ -136,6 +141,7 @@ export function initAnalytics(db, { toast }) {
       set(form, 'average_mpg', data.settings?.average_mpg || '');
       set(form, 'fuel_price_per_gallon', data.settings?.fuel_price_per_gallon ?? '');
       set(form, 'mileage_source', 'manual');
+      updateUnitCount();
       $('#analyticsTripEstimate').textContent = 'Enter total miles, MPG, and fuel price to estimate this operation.';
     }
   }
@@ -145,8 +151,18 @@ export function initAnalytics(db, { toast }) {
       const el = field(form, 'customer_id');
       if (el) { const old = el.value; el.innerHTML = '<option value="">No customer / other destination</option>' + options; el.value = old; }
     }
-    const unit = field(forms.service_operations, 'inventory_unit_id'), old = unit.value;
-    unit.innerHTML = '<option value="">No unit</option>' + data.inventory.map((u) => `<option value="${esc(u.id)}">${esc(u.asset_tag)} — ${esc(u.model)}</option>`).join(''); unit.value = old;
+    const selected = new Set([...forms.service_operations.querySelectorAll('[name="inventory_unit_ids"]:checked')].map((el) => el.value));
+    $('#analyticsOperationUnits').innerHTML = data.inventory.map((u) => `<label class="operation-unit-option"><input type="checkbox" name="inventory_unit_ids" value="${esc(u.id)}"><span><strong>${esc(u.asset_tag)}</strong> — ${esc(u.model)} <small>(${esc(u.status)})</small></span></label>`).join('') || '<p>No inventory yet. Add units in A/C inventory first, or save the trip without unit links.</p>';
+    for (const checkbox of forms.service_operations.querySelectorAll('[name="inventory_unit_ids"]')) checkbox.checked = selected.has(checkbox.value);
+    updateUnitCount();
+  }
+  function operationUnitIds(operation) {
+    const links = (data.operationUnits || []).filter((link) => link.operation_id === operation.id).map((link) => link.inventory_unit_id);
+    return links.length ? links : operation.inventory_unit_id ? [operation.inventory_unit_id] : [];
+  }
+  function updateUnitCount() {
+    const count = forms.service_operations.querySelectorAll('[name="inventory_unit_ids"]:checked').length;
+    $('#analyticsUnitCount').textContent = `${count} unit${count === 1 ? '' : 's'} selected`;
   }
   function estimate() {
     const f = forms.service_operations;
@@ -217,7 +233,7 @@ export function initAnalytics(db, { toast }) {
     $('#analyticsReasons').innerHTML = '<h4>Recorded cancellation reasons</h4>' + table(['Reason','Count'],[...reasons].map(([reason,count]) => row([esc(reason),count])));
     const customerName = (id) => customers.find((c) => c.id === id)?.full_name || '—';
     $('#analyticsInventoryList').innerHTML = `<p>${data.inventory.filter((u) => u.status === 'installed').length} installed / ${data.inventory.length} units registered. ${data.inventory.filter((u) => u.status === 'available').length} available. Purchase cost ${money(data.inventory.reduce((n,u) => n+Number(u.purchase_price_cents),0))}.</p>` + table(['Asset','Model','Purchase','Cost','Status','Customer',''],data.inventory.map((u) => row([esc(u.asset_tag),esc(u.model),u.purchased_on,money(u.purchase_price_cents),esc(u.status),esc(customerName(u.customer_id)),editButton('inventory_units',u.id)])));
-    $('#analyticsOperationsList').innerHTML = table(['Date','Operation','Destination','Status','Miles','Total cost',''],data.operations.slice().reverse().map((o) => row([o.performed_on,esc(o.operation_type),esc(o.destination_address),esc(o.status),Number(o.distance_miles).toFixed(2),money(operationCost(o).total),editButton('service_operations',o.id)])));
+    $('#analyticsOperationsList').innerHTML = table(['Date','Operation','Related units','Destination','Status','Miles','Total cost',''],data.operations.slice().reverse().map((o) => row([o.performed_on,esc(o.operation_type),operationUnitIds(o).map((id) => esc(data.inventory.find((u) => u.id === id)?.asset_tag || 'Unknown unit')).join(', ') || '—',esc(o.destination_address),esc(o.status),Number(o.distance_miles).toFixed(2),money(operationCost(o).total),editButton('service_operations',o.id)])));
     $('#analyticsEntriesList').innerHTML = table(['Date','Type','Category','Description','Amount',''],data.entries.slice().reverse().map((e) => row([e.occurred_on,esc(e.entry_type),esc(e.category),esc(e.description),money(e.amount_cents),editButton('business_entries',e.id)])));
     $('#analyticsDebtsList').innerHTML = table(['Lender','Balance','Monthly payment','Verified on',''],data.debts.map((d) => row([esc(d.lender),money(d.balance_cents),money(d.monthly_payment_cents),d.balance_as_of,editButton('business_debts',d.id)])));
     $('#analyticsCoverage').innerHTML = table(['Customer','Import phase','Last complete sync','Warnings'],customers.filter((c) => c.stripe_customer_id).map((c) => {
@@ -234,7 +250,7 @@ export function initAnalytics(db, { toast }) {
     const ticket = ++generation;
     customers = nextCustomers;
     try {
-      const names = { inventory:'inventory_units',operations:'service_operations',entries:'business_entries',debts:'business_debts',events:'analytics_financial_events',subscriptions:'analytics_subscriptions',syncState:'analytics_sync_state',cancellations:'service_cancellations',requests:'cancellation_requests' };
+      const names = { inventory:'inventory_units',operations:'service_operations',operationUnits:'service_operation_units',entries:'business_entries',debts:'business_debts',events:'analytics_financial_events',subscriptions:'analytics_subscriptions',syncState:'analytics_sync_state',cancellations:'service_cancellations',requests:'cancellation_requests' };
       const [settings, ...results] = await Promise.all([
         db.from('business_settings').select('*').eq('id',true).single(),
         ...Object.entries(names).map(async ([key, name]) => [key, await allRows(name, key==='events'?'source_id':key==='subscriptions'?'stripe_subscription_id':key==='syncState'?'user_id':'id')])
@@ -256,7 +272,9 @@ export function initAnalytics(db, { toast }) {
     if (!loaded) return;
     const buttons = [...form.querySelectorAll('button')]; buttons.forEach((b) => b.disabled=true);
     try {
-      const values = Object.fromEntries(new FormData(form)); const id = values.id; delete values.id;
+      const formData = new FormData(form);
+      const unitIds = formData.getAll('inventory_unit_ids');
+      const values = Object.fromEntries(formData); const id = values.id; delete values.id; delete values.inventory_unit_ids;
       for (const [key,value] of Object.entries(values)) {
         if (key.endsWith('_cents')) values[key] = cents(value,key==='actual_fuel_cost_cents');
         if (['customer_id','inventory_unit_id','serial_number','notes'].includes(key)) values[key] = value.trim() || null;
@@ -271,8 +289,9 @@ export function initAnalytics(db, { toast }) {
         if (values.status!=='installed') values.customer_id=null;
         if (values.status==='installed' && !values.customer_id) throw new Error('Choose the customer for an installed unit.');
       }
-      let query = db.from(tableName);
-      const result = id ? await query.update(values).eq('id',id).select('id').single() : await query.insert(values).select('id').single();
+      const result = tableName === 'service_operations'
+        ? await db.rpc('save_service_operation',{p_operation:{...values,...(id ? {id} : {})},p_unit_ids:unitIds})
+        : id ? await db.from(tableName).update(values).eq('id',id).select('id').single() : await db.from(tableName).insert(values).select('id').single();
       if (result.error) throw result.error;
       form.reset(); defaults(form); await load(); toast('Business record saved.','success');
     } catch (error) { fail(error); }
@@ -294,6 +313,7 @@ export function initAnalytics(db, { toast }) {
     } catch (error) { fail(error); }
   });
   forms.service_operations.addEventListener('input',estimate);
+  $('#analyticsOperationUnits').addEventListener('change',updateUnitCount);
   function invalidateRoute() {
     if (val(forms.service_operations,'mileage_source') !== 'manual') set(forms.service_operations,'distance_miles','');
     set(forms.service_operations,'mileage_source','manual'); estimate();
