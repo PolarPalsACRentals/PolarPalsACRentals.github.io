@@ -37,7 +37,7 @@ try{
    };
    const chain={select(){return chain;},eq(k,v){filters.push([k,v]);return chain;},order(){return chain;},async range(a,b){const result=execute();return{...result,data:result.data.slice(a,b+1)};},update(v){mutation='update';payload=v;return chain;},insert(v){mutation='insert';payload=v;return chain;},async single(){const r=execute();return mutation?r:{data:r.data[0],error:null};},then(resolve,reject){return Promise.resolve(execute()).then(resolve,reject);}};return chain;
   },functions:{async invoke(name,{body}){
-   if(name==='admin-estimate-trip')return{data:{totalMiles:22,source:'google_routes',origin:'100 Main St, Richmond VA'},error:null};
+   if(name==='admin-estimate-trip')return{data:{totalMiles:22,source:'geoapify',origin:'100 Main St, Richmond VA',matchedOrigin:'100 Main St, Richmond VA',matchedDestination:'200 Main St, Richmond VA'},error:null};
    return{data:{done:true,processed:1},error:null};
   }}};
   window.analytics=initAnalytics(db,{toast:(...args)=>window.toasts.push(args)});
@@ -64,7 +64,7 @@ try{
  if(!((await page.locator('#analyticsTripEstimate').textContent()).includes('$2.86')))throw Error('Fuel estimate incorrect');
  await page.locator('#analyticsOperationsForm [name=status]').selectOption('completed');await page.locator('#analyticsOperationsForm button[type=submit]').click();
  await page.waitForFunction(()=>window.dbRows.service_operations.length===2);
- const saved=await page.evaluate(()=>window.dbRows.service_operations[1]);if(saved.distance_miles!==22||saved.mileage_source!=='google_routes'||saved.round_trip!==true)throw Error('Route snapshot not saved');
+ const saved=await page.evaluate(()=>window.dbRows.service_operations[1]);if(saved.distance_miles!==22||saved.mileage_source!=='geoapify'||saved.round_trip!==true)throw Error('Route snapshot not saved');
  const downloadPromise=page.waitForEvent('download');await page.locator('#analyticsExport').click();const download=await downloadPromise;if(!download.suggestedFilename().endsWith('.csv'))throw Error('No CSV export');
  await page.locator('#analyticsSync').click();await page.waitForFunction(()=>!document.querySelector('#analyticsSync').disabled);
  fs.mkdirSync(path.join(root,'test-results'),{recursive:true});
@@ -73,5 +73,5 @@ try{
  if(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+3))throw Error('Mobile page overflows horizontally');
  await page.screenshot({path:path.join(root,'test-results/analytics-mobile.png'),fullPage:true});
  if(errors.length)throw Error('Browser errors: '+errors.join(';'));
- console.log('Browser checks passed: report rendering, saved inventory edits, preserved trip snapshots, customer addresses, Google distance lookup, cost calculation, operation save, CSV download, Stripe sync, mobile layout.');
+ console.log('Browser checks passed: report rendering, saved inventory edits, preserved trip snapshots, customer addresses, Geoapify distance lookup, cost calculation, operation save, CSV download, Stripe sync, mobile layout.');
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

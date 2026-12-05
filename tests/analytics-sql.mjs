@@ -13,6 +13,7 @@ create function public.is_admin() returns boolean language sql stable security d
 create function public.set_updated_at() returns trigger language plpgsql as $$begin new.updated_at=now();return new;end$$;
 insert into auth.users values('${admin}'),('${customer}');insert into public.customer_profiles values('${customer}');insert into public.admin_users values('${admin}');`);
 await db.exec(fs.readFileSync(fileURLToPath(new URL('../supabase/migrations/202612050001_business_analytics.sql',import.meta.url)),'utf8'));
+await db.exec(fs.readFileSync(fileURLToPath(new URL('../supabase/migrations/202612050002_alternative_trip_routing.sql',import.meta.url)),'utf8'));
 await db.exec(`grant usage on schema public,auth to anon,authenticated,service_role;grant select,insert,update,delete on all tables in schema public to anon,authenticated,service_role;`);
 function assert(v,msg){if(!v)throw Error(msg);}
 async function rejected(sql){let failed=false;try{await db.exec(sql);}catch{failed=true;}assert(failed,'Expected failure: '+sql);}

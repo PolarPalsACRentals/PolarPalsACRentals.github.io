@@ -65,7 +65,7 @@ export function initAnalytics(db, { toast }) {
         ${num('actual_fuel_cost_cents','Actual fuel cost, if known ($)','placeholder="Leave blank to estimate"')}
         ${num('labor_cost_cents','Paid labor ($)','value="0" required')}${num('supplies_cost_cents','Parts and supplies ($)','value="0" required')}${num('tolls_cost_cents','Tolls and parking ($)','value="0" required')}
         <output class="span-two" id="analyticsTripEstimate" aria-live="polite">Enter total miles, MPG, and fuel price to estimate this operation.</output>
-        <p class="span-two dashboard-note">Google lookup uses your saved headquarters as origin. A different origin can be recorded with manual mileage. Routes need Google Routes API configured on the server. A round trip requests outbound and return driving routes. Google Maps attribution applies to route estimates.</p>
+        <p class="span-two dashboard-note">Google lookup uses your saved headquarters as origin. A different origin can be recorded with manual mileage. Address lookup supports Geoapify (free account, no credit card) or Google Routes. A round trip includes the return driving route. Review matched addresses before saving. <a href="https://www.geoapify.com/">Powered by Geoapify</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>. Google Maps applies when Google Routes is used.</p>
         ${notes}${submit('Save operation')}
       </form><div id="analyticsOperationsList"></div>
     </details>
@@ -309,7 +309,8 @@ export function initAnalytics(db, { toast }) {
       const result=await invoke('admin-estimate-trip',{destination,roundTrip});
       if (val(form,'destination_address')!==destination || (val(form,'round_trip')==='true')!==roundTrip) throw new Error('Destination changed during lookup. Calculate the route again.');
       set(form,'distance_miles',result.totalMiles); set(form,'origin_address',result.origin); set(form,'mileage_source',result.source); estimate();
-      toast('Total driving miles calculated with Google Maps.','success');
+      if (result.matchedOrigin && result.matchedDestination) $('#analyticsTripEstimate').textContent += ` Matched addresses: ${result.matchedOrigin} → ${result.matchedDestination}.`;
+      toast(`Total driving miles calculated with ${result.source === 'geoapify' ? 'Geoapify' : 'Google Maps'}.`,'success');
     } catch (error) { fail(error); }
     finally { button.disabled=false; }
   });
