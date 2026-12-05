@@ -1,4 +1,4 @@
-import { drivingMiles } from './trip-route.ts';
+import { drivingMiles, resolveTripOrigin } from './trip-route.ts';
 function assert(v:unknown){if(!v)throw Error('Assertion failed');}
 Deno.test('address-based round trips use both driving legs and convert meters to total miles',async()=>{
  const bodies:Record<string,unknown>[]=[];
@@ -16,5 +16,15 @@ Deno.test('one-way trips call once; route failures never fall back to made-up st
  assert(await drivingMiles('test','HQ','Customer',false,one)===1 && count===1);
  for(const response of [new Response('{}',{status:403}),new Response('{"routes":[]}')]){
   let failed=false;try{await drivingMiles('test','HQ','Customer',true,(async()=>response) as typeof fetch);}catch{failed=true;}assert(failed);
+ }
+});
+
+Deno.test('explicit trip origins work independently of headquarters without changing the saved address',()=>{
+ const headquarters='100 Main St, Richmond, VA 23220';
+ assert(resolveTripOrigin('  200 Broad St, Richmond, VA 23220  ',headquarters)==='200 Broad St, Richmond, VA 23220');
+ assert(resolveTripOrigin(undefined,headquarters)===headquarters);
+ assert(resolveTripOrigin('Store address','')==='Store address');
+ for(const invalid of ['', '   ', null, 123, 'x'.repeat(1001)]){
+  let failed=false;try{resolveTripOrigin(invalid,headquarters);}catch{failed=true;}assert(failed);
  }
 });

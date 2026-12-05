@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { corsHeaders, errorResponse, jsonResponse } from "../_shared/cors.ts";
 import { geoapifyDrivingMiles } from "../_shared/geoapify-route.ts";
-import { drivingMiles } from "../_shared/trip-route.ts";
+import { drivingMiles, resolveTripOrigin } from "../_shared/trip-route.ts";
 import { getAdminClient, getAuthenticatedUser } from "../_shared/supabase.ts";
 
 serve(async (req) => {
@@ -20,13 +20,13 @@ serve(async (req) => {
     if (typeof body.destination !== 'string' || !body.destination.trim() || body.destination.length > 1000) return errorResponse('A destination address is required.');
     const { data: settings, error: settingsError } = await db.from('business_settings').select('headquarters_address').eq('id', true).single();
     if (settingsError) throw settingsError;
-    if (!settings.headquarters_address) throw new Error('Save your headquarters address first.');
+    const origin = resolveTripOrigin(body.origin, settings.headquarters_address);
     if (geoKey) {
-      const result = await geoapifyDrivingMiles(geoKey, settings.headquarters_address, body.destination.trim(), body.roundTrip !== false);
-      return jsonResponse({ ...result, source: 'geoapify', origin: settings.headquarters_address });
+      const result = await geoapifyDrivingMiles(geoKey, origin, body.destination.trim(), body.roundTrip !== false);
+      return jsonResponse({ ...result, source: 'geoapify', origin });
     }
-    const totalMiles = await drivingMiles(key!, settings.headquarters_address, body.destination.trim(), body.roundTrip !== false);
-    return jsonResponse({ totalMiles, source: 'google_routes', origin: settings.headquarters_address });
+    const totalMiles = await drivingMiles(key!, origin, body.destination.trim(), body.roundTrip !== false);
+    return jsonResponse({ totalMiles, source: 'google_routes', origin });
   } catch (error) {
     return errorResponse(error instanceof Error ? error.message : 'Unable to estimate trip.');
   }

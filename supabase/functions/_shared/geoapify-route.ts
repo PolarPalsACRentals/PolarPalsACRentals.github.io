@@ -38,7 +38,7 @@ export async function geoapifyDrivingMiles(key: string, origin: string, destinat
     }
     return { lat: match.lat, lon: match.lon, formatted: String(match.formatted || address), needsConfirmation };
   };
-  const from = await geocode(origin, 'headquarters'), to = await geocode(destination, 'destination');
+  const from = await geocode(origin, 'origin'), to = await geocode(destination, 'destination');
   const points = [`${from.lat},${from.lon}`, `${to.lat},${to.lon}`];
   if (roundTrip) points.push(points[0]);
   const url = new URL('https://api.geoapify.com/v1/routing');

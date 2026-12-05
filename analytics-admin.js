@@ -58,7 +58,7 @@ export function initAnalytics(db, { toast }) {
         ${select('status','Status',[['planned','Planned'],['completed','Completed'],['cancelled','Cancelled']])}
         ${text('performed_on','Operation date','type="date" required')}
         ${select('customer_id','Customer destination',[['','Store or other address']])}${select('inventory_unit_id','Related inventory unit',[['','No unit']])}
-        ${text('origin_address','Origin address','required maxlength="1000"')}${text('destination_address','Destination address','required maxlength="1000"')}
+        ${text('origin_address','Origin address','required maxlength="1000"')}<button class="ghost-button" id="analyticsUseHeadquarters" type="button">Use saved headquarters</button>${text('destination_address','Destination address','required maxlength="1000"')}
         <label>Trip type<select name="round_trip"><option value="true">Round trip</option><option value="false">One way</option></select></label>
         <button class="button button-secondary" id="analyticsRoute" type="button">Calculate miles from addresses</button>
         ${num('distance_miles','Total trip miles (all legs)','required max="100000" step="0.001"')}
@@ -66,7 +66,7 @@ export function initAnalytics(db, { toast }) {
         ${num('actual_fuel_cost_cents','Actual fuel cost, if known ($)','placeholder="Leave blank to estimate"')}
         ${num('labor_cost_cents','Paid labor ($)','value="0" required')}${num('supplies_cost_cents','Parts and supplies ($)','value="0" required')}${num('tolls_cost_cents','Tolls and parking ($)','value="0" required')}
         <output class="span-two" id="analyticsTripEstimate" aria-live="polite">Enter total miles, MPG, and fuel price to estimate this operation.</output>
-        <p class="span-two dashboard-note">Google lookup uses your saved headquarters as origin. A different origin can be recorded with manual mileage. Address lookup supports Geoapify (free account, no credit card) or Google Routes. A round trip includes the return driving route. Review matched addresses before saving. <a href="https://www.geoapify.com/">Powered by Geoapify</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>. Google Maps applies when Google Routes is used.</p>
+        <p class="span-two dashboard-note">The origin defaults to your saved headquarters. You can enter another origin for this trip without changing your headquarters. Address lookup supports Geoapify (free account, no credit card) or Google Routes. A round trip includes the return driving route. Review matched addresses before saving. <a href="https://www.geoapify.com/">Powered by Geoapify</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>. Google Maps applies when Google Routes is used.</p>
         ${notes}${submit('Save operation')}
       </form><div id="analyticsOperationsList"></div>
     </details>
@@ -305,16 +305,21 @@ export function initAnalytics(db, { toast }) {
     if (customer) set(forms.service_operations,'destination_address',[customer.address_line1,customer.address_line2,customer.city,customer.region,customer.postal_code].filter(Boolean).join(', '));
     invalidateRoute();
   });
+  $('#analyticsUseHeadquarters').addEventListener('click',() => {
+    set(forms.service_operations,'origin_address',data.settings?.headquarters_address || '');
+    invalidateRoute();
+    if (!data.settings?.headquarters_address) toast('Save a headquarters address in business settings first.','warning');
+  });
   $('#analyticsRoute').addEventListener('click',async (event) => {
     event.currentTarget.disabled=true;
     const button=event.currentTarget;
     try {
       const form=forms.service_operations;
-      if (val(form,'origin_address').trim()!==data.settings.headquarters_address.trim()) throw new Error('Address lookup starts at the saved headquarters. Save a new headquarters, or enter manual mileage for a different origin.');
       const origin=val(form,'origin_address'), destination=val(form,'destination_address'), roundTrip=val(form,'round_trip')==='true';
-      const result=await invoke('admin-estimate-trip',{destination,roundTrip});
-      if (result.requiresAddressConfirmation && !window.confirm(`The map provider found matching house numbers, streets and ZIPs, but has lower confidence in the address labels. Confirm these locations before using the distance:\n\nHeadquarters: ${result.matchedOrigin}\nDestination: ${result.matchedDestination}\n\nUse these matched locations?`)) return;
-      if (val(form,'origin_address')!==origin || val(form,'destination_address')!==destination || (val(form,'round_trip')==='true')!==roundTrip) throw new Error('Destination changed during lookup. Calculate the route again.');
+      if (!origin.trim()) throw new Error('Enter an origin address, or choose Use saved headquarters.');
+      const result=await invoke('admin-estimate-trip',{origin,destination,roundTrip});
+      if (result.requiresAddressConfirmation && !window.confirm(`The map provider found matching house numbers, streets and ZIPs, but has lower confidence in the address labels. Confirm these locations before using the distance:\n\nOrigin: ${result.matchedOrigin}\nDestination: ${result.matchedDestination}\n\nUse these matched locations?`)) return;
+      if (val(form,'origin_address')!==origin || val(form,'destination_address')!==destination || (val(form,'round_trip')==='true')!==roundTrip) throw new Error('Trip addresses or trip type changed during lookup. Calculate the route again.');
       set(form,'distance_miles',result.totalMiles); set(form,'origin_address',result.origin); set(form,'mileage_source',result.source); estimate();
       if (result.matchedOrigin && result.matchedDestination) $('#analyticsTripEstimate').textContent += ` Matched addresses: ${result.matchedOrigin} → ${result.matchedDestination}.`;
       toast(`Total driving miles calculated with ${result.source === 'geoapify' ? 'Geoapify' : 'Google Maps'}.`,'success');

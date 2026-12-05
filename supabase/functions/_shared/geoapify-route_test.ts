@@ -39,6 +39,6 @@ Deno.test('a different house or an uncertain different street is rejected with a
  ]){
   const fake=(async()=>new Response(JSON.stringify({results:[{result_type:'building',postcode:'23220',lat:37,lon:-77,...match}]}))) as typeof fetch;
   let message='';try{await geoapifyDrivingMiles('test','123 A and B Dr, Example, VA 23220','Customer',false,fake);}catch(e){message=(e as Error).message;}
-  assert(message.includes('headquarters'));
+  assert(message.includes('origin'));
  }
 });

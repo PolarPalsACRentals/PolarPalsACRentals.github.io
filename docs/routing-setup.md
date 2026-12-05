@@ -1,6 +1,6 @@
 # Address Based Driving Distance Setup
 
-Polar Pals can calculate driving distance from its saved headquarters to a customer or supplier address using Geoapify or Google Routes. Manual total mileage also works without an external account. Neither API key is shipped to the browser.
+Polar Pals can calculate driving distance from the operation’s origin to a customer or supplier address using Geoapify or Google Routes. Manual total mileage also works without an external account. Neither API key is shipped to the browser.
 
 ## Geoapify free account
 
@@ -35,4 +35,4 @@ If Google Cloud becomes available, follow [Google Routes setup and pricing](goog
 
 ## Starting the estimator
 
-Save headquarters, vehicle MPG and fuel price in admin Analytics. Choose a customer to populate their saved address, or type a supplier address for a pickup. Select one way or round trip and click **Calculate miles from addresses**. The saved total already includes the return leg when round trip is selected.
+Save headquarters, vehicle MPG and fuel price in admin Analytics. Choose a customer to populate their saved address, or type a supplier address for a pickup. The origin defaults to the saved headquarters, but can be changed for a single trip. **Use saved headquarters** restores the default without changing business settings. Select one way or round trip and click **Calculate miles from addresses**. The saved total already includes the return leg when round trip is selected.

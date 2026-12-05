@@ -15,3 +15,13 @@ export async function drivingMiles(key: string, origin: string, destination: str
   if (roundTrip) meters += await route(destination, origin);
   return Math.round(meters / 1609.344 * 1000) / 1000;
 }
+
+// Older clients omit origin and retain the saved-headquarters default. New
+// clients send the origin actually shown in the operation form.
+export function resolveTripOrigin(value: unknown, headquarters: string) {
+  const origin = value === undefined ? headquarters : value;
+  if (typeof origin !== 'string' || !origin.trim() || origin.length > 1000) {
+    throw new Error('Enter an origin address, or choose Use saved headquarters.');
+  }
+  return origin.trim();
+}

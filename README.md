@@ -542,7 +542,7 @@ supabase functions deploy admin-estimate-trip --project-ref YOUR_PROJECT_REF --u
 
 Publish `admin.html`, `admin.js`, `analytics-admin.js`, `analytics-core.js`, and `analytics.css` together. Backend source and tests should be committed as well. Business tables enforce admin-only RLS. Imported Stripe facts are only writable by the server. All Edge Functions independently authenticate the caller and verify `admin_users`.
 
-Address lookup supports a server `GEOAPIFY_API_KEY` (free account, no credit card) or `GOOGLE_MAPS_API_KEY` (Routes API with billing enabled). Apply the follow-up migration `202612050002_alternative_trip_routing.sql` before saving Geoapify estimates. Geoapify is preferred when both keys are present. It uses the saved headquarters and a customer/supplier address. The key is never shipped to the browser. Round trips include both driving directions; manual mileage supports routes from another origin or cases when the API is unavailable. No straight-line estimate is substituted.
+Address lookup supports a server `GEOAPIFY_API_KEY` (free account, no credit card) or `GOOGLE_MAPS_API_KEY` (Routes API with billing enabled). Apply the follow-up migration `202612050002_alternative_trip_routing.sql` before saving Geoapify estimates. Geoapify is preferred when both keys are present. It uses the operation’s origin and customer/supplier address. The origin defaults to saved headquarters but can be changed per trip without modifying business settings. The key is never shipped to the browser. Round trips include both driving directions; manual mileage supports routes from another origin or cases when the API is unavailable. No straight-line estimate is substituted.
 
 ### Analytics validation
 
